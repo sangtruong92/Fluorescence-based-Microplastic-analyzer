@@ -355,6 +355,28 @@ Fluorescence-based Microplastic Analyzer/
 
 ## 🚀 Quick Start
 
+### Windows Desktop App
+
+The desktop build opens the existing HTML interface in a native window and runs
+the FastAPI backend on an isolated loopback port.
+
+```powershell
+python -m pip install -r requirements.txt
+python desktop_app.py
+```
+
+Build a standalone Windows executable:
+
+```powershell
+.\build_desktop.ps1
+```
+
+The generated executable is written to:
+
+```text
+dist\MicroplasticAnalyzer.exe
+```
+
 ### Launch GUI Application
 ```powershell
 # Windows

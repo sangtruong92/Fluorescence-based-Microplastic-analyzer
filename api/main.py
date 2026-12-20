@@ -57,9 +57,14 @@ app.include_router(benchmark.router)
 app.include_router(generate.router)
 app.include_router(calibration.router)
 
+WEB_DIR = Path(__file__).resolve().parent.parent / "web"
+
 
 @app.on_event("startup")
 def _load_default_model() -> None:
+    if os.environ.get("MICROPLASTIC_LAZY_MODEL") == "1":
+        logging.getLogger(__name__).info("Skipping default YOLO preload; model will load on first ML request.")
+        return
     try:
         registry.load()
     except FileNotFoundError:
@@ -80,3 +85,7 @@ def health() -> HealthResponse:
         active_model=registry.active_name,
         available_models=[ModelInfo(name=name, path=str(path)) for name, path in registry.available.items()],
     )
+
+
+if WEB_DIR.is_dir():
+    app.mount("/", StaticFiles(directory=str(WEB_DIR), html=True), name="web")

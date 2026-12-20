@@ -1,0 +1,966 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Microplastic Analyzer Pro</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/tabler-icons/2.47.0/iconfont/tabler-icons.min.css"></script>
+<style>
+  :root{
+    --paper:#F6F3EC;
+    --panel:#FFFFFF;
+    --panel-2:#FBF9F3;
+    --ink:#1B2B28;
+    --ink-soft:#41534E;
+    --muted:#8A8F84;
+    --line:#E2DCCB;
+    --line-strong:#CFC8B2;
+    --teal:#0E7C66;
+    --teal-deep:#0B5F4F;
+    --teal-tint:#E4F1EB;
+    --amber:#C2752C;
+    --amber-tint:#FBEEDE;
+    --rust:#B4502C;
+    --rust-tint:#F8E8DF;
+    --purple:#6C4FB8;
+    --purple-tint:#EDE7FA;
+    --slide-a:#3E7CB1;
+    --slide-b:#1D9E75;
+    --slide-c:#D85A30;
+    --slide-d:#9A9382;
+    --radius:10px;
+    --radius-lg:16px;
+    --shadow-card: 0 1px 2px rgba(27,43,40,0.04), 0 8px 24px -12px rgba(27,43,40,0.10);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    font-family:'Inter',sans-serif;
+    background:
+      radial-gradient(circle at 12% 8%, rgba(14,124,102,0.05), transparent 40%),
+      var(--paper);
+    color:var(--ink);
+    min-height:100vh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:28px 16px;
+  }
+  .display{font-family:'Space Grotesk',sans-serif}
+  .mono{font-family:'IBM Plex Mono',monospace}
+  button{font-family:inherit}
+
+  /* ---------- App shell ---------- */
+  .app{
+    width:100%;
+    max-width:1360px;
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:var(--radius-lg);
+    overflow:hidden;
+    box-shadow:var(--shadow-card);
+    display:flex;
+    flex-direction:column;
+    height:800px;
+  }
+
+  /* Menu bar */
+  .menubar{
+    height:28px;background:var(--panel-2);border-bottom:1px solid var(--line);
+    display:flex;align-items:center;padding:0 16px;gap:18px;flex-shrink:0;
+  }
+  .menubar span{font-size:11.5px;color:var(--ink-soft);cursor:default;font-weight:500}
+  .menubar span:hover{color:var(--teal-deep)}
+
+  /* Titlebar */
+  .titlebar{
+    height:50px;
+    background:var(--teal-deep);
+    background-image: linear-gradient(135deg, var(--teal-deep), #0E6F5C 60%, var(--teal));
+    color:#fff;
+    display:flex;
+    align-items:center;
+    padding:0 18px;
+    gap:12px;
+    flex-shrink:0;
+  }
+  .brand-mark{
+    width:26px;height:26px;border-radius:7px;
+    background:rgba(255,255,255,0.14);
+    display:flex;align-items:center;justify-content:center;
+    border:1px solid rgba(255,255,255,0.22);
+  }
+  .brand-mark i{font-size:15px;color:#EAF6F1}
+  .titlebar-title{font-family:'Space Grotesk';font-weight:600;font-size:14.5px;letter-spacing:.01em}
+  .titlebar-sub{font-size:11.5px;color:rgba(255,255,255,0.68);margin-left:2px}
+  .title-spacer{flex:1}
+  .ticks{display:flex;align-items:flex-end;gap:3px;height:14px;opacity:.55;margin-right:10px}
+  .ticks span{width:1px;background:#fff;display:block}
+  .ticks span:nth-child(odd){height:7px}
+  .ticks span:nth-child(even){height:11px}
+  .titlebar-icon{width:30px;height:30px;border-radius:7px;display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,0.78);cursor:pointer}
+  .titlebar-icon:hover{background:rgba(255,255,255,0.12)}
+
+  /* Toolbar */
+  .toolbar{
+    min-height:56px;
+    background:var(--panel-2);
+    border-bottom:1px solid var(--line);
+    display:flex;align-items:center;flex-wrap:wrap;
+    padding:8px 16px;gap:8px 6px;
+    row-gap:6px;
+    flex-shrink:0;
+  }
+  .toolbar-group{display:flex;align-items:center;flex-wrap:wrap;gap:6px;min-width:0}
+  .tool-btn{
+    display:flex;align-items:center;gap:6px;
+    padding:8px 13px;border-radius:var(--radius);
+    border:1px solid var(--line-strong);background:var(--panel);
+    font-size:12.5px;font-weight:600;color:var(--ink-soft);
+    cursor:pointer;white-space:nowrap;
+    transition:transform .12s ease, box-shadow .12s ease, border-color .12s ease, opacity .15s ease;
+  }
+  .tool-btn i{font-size:16px}
+  .tool-btn:hover{border-color:var(--teal);color:var(--teal-deep);transform:translateY(-1px)}
+  .tool-btn:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+  .tool-btn.primary{background:var(--teal);border-color:var(--teal);color:#fff}
+  .tool-btn.primary:hover{background:var(--teal-deep);color:#fff}
+  .tool-btn.amber{background:var(--amber-tint);border-color:#E7C698;color:#7A4A16}
+  .tool-btn.purple{background:var(--purple-tint);border-color:#C9BAEF;color:#4B3684}
+  .tool-divider{width:1px;height:26px;background:var(--line-strong);margin:0 4px;flex-shrink:0}
+
+  /* Conditional toolbar controls (only relevant once an image is loaded) */
+  .app.no-image .toolbar .requires-image{display:none}
+
+  @media (max-width:1180px){
+    .toolbar{padding:8px 12px;gap:6px 5px}
+    .tool-btn{padding:7px 10px;font-size:12px}
+    .tool-divider{margin:0 2px}
+  }
+  @media (max-width:860px){
+    .tool-btn span.btn-label{display:none}
+    .tool-btn{padding:8px;gap:0}
+    .tool-btn i{font-size:17px}
+  }
+
+  /* Body grid */
+  .body{flex:1;display:grid;grid-template-columns:1fr 320px;overflow:hidden}
+  .workspace{display:flex;flex-direction:column;overflow:hidden;border-right:1px solid var(--line);background:var(--paper)}
+
+  .tabbar{
+    height:40px;display:flex;align-items:center;
+    padding:0 10px;gap:2px;background:var(--panel-2);
+    border-bottom:1px solid var(--line);flex-shrink:0;
+  }
+  .tabchip{
+    padding:8px 14px;font-size:12px;font-weight:600;
+    border-radius:8px 8px 0 0;color:var(--muted);cursor:pointer;
+    border:1px solid transparent;border-bottom:none;
+    transition:color .12s ease;
+  }
+  .tabchip.active{background:var(--paper);color:var(--teal-deep);border-color:var(--line)}
+  .tabchip:hover:not(.active){color:var(--ink-soft)}
+
+  .canvas{
+    flex:1;display:flex;align-items:center;justify-content:center;
+    position:relative;
+    background-image:
+      linear-gradient(rgba(27,43,40,0.035) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(27,43,40,0.035) 1px, transparent 1px);
+    background-size:22px 22px;
+  }
+  .specimen{
+    width:220px;height:220px;border-radius:50%;
+    background: radial-gradient(circle at 38% 32%, #fff, #F2EFE6 68%, #E7E2D2 100%);
+    border:1px solid var(--line-strong);
+    display:flex;align-items:center;justify-content:center;
+    position:relative;
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,0.6), 0 10px 30px -12px rgba(27,43,40,0.25);
+  }
+  .specimen::before, .specimen::after{
+    content:'';position:absolute;background:rgba(27,43,40,0.16);
+  }
+  .specimen::before{width:1px;height:100%;left:50%}
+  .specimen::after{height:1px;width:100%;top:50%}
+  .specimen-ring{position:absolute;inset:14px;border-radius:50%;border:1px dashed rgba(27,43,40,0.18)}
+  .empty-copy{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;z-index:1}
+  .empty-copy i{font-size:26px;color:var(--teal);opacity:.75}
+  .empty-copy .t1{font-size:13px;font-weight:600;color:var(--ink)}
+  .empty-copy .t2{font-size:11px;color:var(--muted)}
+  .empty-cta{
+    margin-top:18px;padding:9px 18px;border-radius:999px;
+    border:1px solid var(--teal);background:var(--teal);color:#fff;
+    font-size:12px;font-weight:600;cursor:pointer;letter-spacing:.01em;
+    box-shadow:0 6px 16px -6px rgba(14,124,102,0.55);
+  }
+  .empty-cta:hover{background:var(--teal-deep)}
+
+  .loaded-copy{display:flex;flex-direction:column;align-items:center;gap:16px;z-index:1}
+  .specimen.loaded{
+    width:340px;height:340px;
+    background: radial-gradient(circle at 38% 32%, #fff, #EAF3EF 55%, #CFE7DC 100%);
+    border-color: var(--teal);
+  }
+  .specimen.loaded i{color:var(--teal);opacity:.85;font-size:30px}
+  .remove-image-btn{
+    display:flex;align-items:center;gap:6px;
+    padding:7px 14px;border-radius:999px;
+    border:1px solid var(--line-strong);background:var(--panel);
+    font-size:11.5px;font-weight:600;color:var(--ink-soft);cursor:pointer;
+  }
+  .remove-image-btn:hover{border-color:var(--rust);color:var(--rust)}
+  .remove-image-btn:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+
+  .zoom-float{
+    position:absolute;bottom:14px;right:14px;
+    display:flex;align-items:center;gap:2px;
+    background:var(--panel);border:1px solid var(--line-strong);
+    border-radius:999px;padding:4px;box-shadow:var(--shadow-card);
+  }
+  .zoom-float button{
+    width:26px;height:26px;border:none;background:transparent;
+    color:var(--ink-soft);font-size:13px;cursor:pointer;border-radius:999px;
+  }
+  .zoom-float button:hover{background:var(--teal-tint);color:var(--teal-deep)}
+  .zoom-float span{font-size:10.5px;color:var(--muted);padding:0 7px;font-family:'IBM Plex Mono'}
+  .zoom-float .box-zoom{width:auto;padding:0 8px;font-size:10.5px;font-weight:600;gap:4px;display:flex;align-items:center}
+
+  .statusline{
+    height:30px;background:var(--panel-2);border-top:1px solid var(--line);
+    display:flex;align-items:center;padding:0 14px;gap:10px;
+    font-size:10.5px;color:var(--muted);flex-shrink:0;font-family:'IBM Plex Mono';
+  }
+  .status-dot{width:6px;height:6px;border-radius:50%;background:var(--teal);box-shadow:0 0 0 3px var(--teal-tint)}
+  .statusline .sep{color:var(--line-strong)}
+
+  /* Side panel */
+  .sidepanel{display:flex;flex-direction:column;overflow-y:auto;background:var(--panel-2)}
+  .pcard{margin:12px 12px 0;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:12px}
+  .pcard:last-child{margin-bottom:12px}
+  .pcard-title{
+    font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;
+    color:var(--muted);margin-bottom:10px;display:flex;align-items:center;gap:6px;cursor:pointer;user-select:none;
+  }
+  .pcard-title i.lead{font-size:13px;color:var(--teal)}
+  .pcard-title .chev{margin-left:auto;font-size:13px;color:var(--muted);transition:transform .15s ease}
+  .pcard.collapsed .chev{transform:rotate(-90deg)}
+  .pcard.collapsed .pcard-body{display:none}
+
+  .stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .stat-box{background:var(--panel-2);border:1px solid var(--line);border-radius:8px;padding:9px 10px}
+  .stat-num{font-family:'Space Grotesk';font-size:19px;font-weight:700;color:var(--ink)}
+  .stat-lbl{font-size:9.5px;color:var(--muted);margin-top:1px;font-weight:500}
+
+  .calrow{
+    display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;
+    background:var(--amber-tint);border:1px solid #E7C698;font-size:11px;
+    color:#7A4A16;font-weight:600;
+  }
+  .calrow i{font-size:14px}
+
+  .action-list{display:flex;flex-direction:column;gap:6px}
+  .action-btn{
+    display:flex;align-items:center;gap:8px;padding:8px 9px;border-radius:8px;
+    border:1px solid var(--line);background:var(--panel-2);font-size:11.5px;
+    font-weight:500;color:var(--ink-soft);cursor:pointer;transition:border-color .12s ease;
+  }
+  .action-btn:hover{border-color:var(--teal);color:var(--teal-deep)}
+  .action-btn i{font-size:15px;color:var(--teal)}
+  .action-btn.disabled{opacity:.5;cursor:not-allowed}
+  .action-btn.full{background:var(--teal-tint);border-color:var(--teal);color:var(--teal-deep);font-weight:700;justify-content:center}
+
+  .shapebar{display:flex;align-items:center;gap:8px;margin-bottom:7px}
+  .shapebar:last-child{margin-bottom:0}
+  .shapebar .nm{font-size:10.5px;color:var(--ink-soft);width:78px;flex-shrink:0;font-weight:500}
+  .shapebar .trk{flex:1;height:6px;background:var(--panel-2);border-radius:3px;overflow:hidden;border:1px solid var(--line)}
+  .shapebar .fl{height:100%;border-radius:3px}
+  .shapebar .ct{font-size:10.5px;color:var(--ink);width:18px;text-align:right;font-family:'IBM Plex Mono';font-weight:600}
+
+  /* Param grids (Synthetic / Quick / Deep) */
+  .param-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .param-item{display:flex;flex-direction:column;gap:3px}
+  .param-item.full{grid-column:1/-1}
+  .param-label{font-size:10px;color:var(--muted);font-weight:500}
+  .param-input,.param-select{
+    padding:6px 8px;border-radius:7px;border:1px solid var(--line-strong);
+    background:var(--panel-2);color:var(--ink);font-size:11px;width:100%;
+  }
+  .param-check{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--ink-soft);font-weight:500;padding-top:2px}
+  .param-check input{width:13px;height:13px;accent-color:var(--teal)}
+  .model-status{font-size:10.5px;color:var(--muted);font-style:italic;margin-top:6px;display:flex;align-items:center;gap:5px}
+  .model-status .dot-off{width:6px;height:6px;border-radius:50%;background:var(--muted)}
+
+  .results-box{
+    min-height:70px;border:1px solid var(--line);background:var(--panel-2);border-radius:8px;
+    padding:9px 10px;font-size:11px;color:var(--muted);font-style:italic;line-height:1.5;
+  }
+  .export-row{display:flex;gap:6px;margin-top:8px}
+  .export-btn{
+    flex:1;padding:7px;border:1px solid var(--line-strong);background:var(--panel-2);border-radius:8px;
+    font-size:10.5px;font-weight:600;text-align:center;color:var(--ink-soft);cursor:pointer;
+  }
+  .export-btn:hover{border-color:var(--teal);color:var(--teal-deep)}
+
+  .camera-connect{display:grid;gap:8px}
+  .camera-connect .param-input{font-family:'IBM Plex Mono';font-size:10.5px}
+  .camera-row{display:flex;gap:6px}
+  .camera-row .action-btn{flex:1;justify-content:center}
+  .camera-state{display:flex;align-items:center;gap:6px;font-size:10.5px;color:var(--muted)}
+  .camera-state .state-dot{width:7px;height:7px;border-radius:50%;background:var(--muted)}
+  .capture-meta{display:flex;justify-content:space-between;gap:8px;font-size:10.5px;color:var(--muted);font-family:'IBM Plex Mono'}
+  .capture-meta strong{color:var(--ink);font-weight:500}
+  .capture-preview{max-width:100%;max-height:100%;object-fit:contain;display:none;border:1px solid var(--line-strong);box-shadow:var(--shadow-card)}
+  .loaded-copy.has-preview .specimen{display:none}
+  .loaded-copy.has-preview .capture-preview{display:block}
+  .loaded-copy.has-preview{width:100%;height:100%;padding:20px}
+  .loaded-copy.has-preview .remove-image-btn{position:absolute;bottom:18px;left:18px}
+  .save-row{display:flex;gap:6px;margin-top:8px}
+  .save-row .param-input{flex:1}
+  .save-row .action-btn{flex:0 0 auto}
+
+  @media (max-width:960px){
+    .body{grid-template-columns:1fr}
+    .sidepanel{display:none}
+  }
+</style>
+</head>
+<body>
+
+<div class="app no-image">
+  <!-- Menu bar -->
+  <div class="menubar">
+    <span>File</span><span>Tools</span><span>Machine Learning</span><span>Help</span>
+  </div>
+
+  <!-- Titlebar -->
+  <div class="titlebar">
+    <div class="brand-mark"><i class="ti ti-microscope" aria-hidden="true"></i></div>
+    <span class="titlebar-title">Microplastic Analyzer Pro</span>
+    <span class="titlebar-sub">— Unsaved</span>
+    <div class="title-spacer"></div>
+    <div class="ticks" aria-hidden="true">
+      <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+    </div>
+    <div class="titlebar-icon"><i class="ti ti-help" aria-hidden="true"></i></div>
+    <div class="titlebar-icon"><i class="ti ti-settings" aria-hidden="true"></i></div>
+  </div>
+
+  <!-- Toolbar -->
+  <div class="toolbar">
+    <div class="toolbar-group">
+      <button class="tool-btn primary" id="btn-upload" title="Upload Image" aria-label="Upload Image"><i class="ti ti-upload" aria-hidden="true"></i><span class="btn-label">Upload Image</span></button>
+      <button class="tool-btn" id="btn-capture" title="Capture from Camera" aria-label="Capture from Camera"><i class="ti ti-camera" aria-hidden="true"></i><span class="btn-label">Capture from Camera</span></button>
+      <button class="tool-btn amber" id="btn-generate" title="Generate Synthetic Image" aria-label="Generate Synthetic Image"><i class="ti ti-wand" aria-hidden="true"></i><span class="btn-label">Generate Synthetic Image</span></button>
+    </div>
+
+    <div class="tool-divider requires-image"></div>
+    <div class="toolbar-group requires-image">
+      <button class="tool-btn purple" title="Calibrate Camera" aria-label="Calibrate Camera"><i class="ti ti-ruler-2" aria-hidden="true"></i><span class="btn-label">Calibrate Camera</span></button>
+    </div>
+
+    <div class="tool-divider requires-image"></div>
+    <div class="toolbar-group requires-image">
+      <button class="tool-btn" title="Quick Analysis" aria-label="Quick Analysis"><i class="ti ti-bolt" aria-hidden="true"></i><span class="btn-label">Quick Analysis</span></button>
+      <button class="tool-btn" title="Deep Analysis" aria-label="Deep Analysis"><i class="ti ti-search" aria-hidden="true"></i><span class="btn-label">Deep Analysis</span></button>
+      <button class="tool-btn primary" title="Run Both &amp; Compare" aria-label="Run Both and Compare"><i class="ti ti-chart-bar" aria-hidden="true"></i><span class="btn-label">Run Both &amp; Compare</span></button>
+      <button class="tool-btn" title="Benchmark" aria-label="Benchmark"><i class="ti ti-report" aria-hidden="true"></i><span class="btn-label">Benchmark</span></button>
+    </div>
+
+    <div class="tool-divider requires-image"></div>
+    <div class="toolbar-group requires-image">
+      <button class="tool-btn" title="ML Detection" aria-label="ML Detection"><i class="ti ti-robot" aria-hidden="true"></i><span class="btn-label">ML Detection</span></button>
+      <button class="tool-btn" title="Export YOLO Dataset" aria-label="Export YOLO Dataset"><i class="ti ti-database-export" aria-hidden="true"></i><span class="btn-label">Export YOLO Dataset</span></button>
+    </div>
+
+    <div class="tool-divider requires-image"></div>
+    <div class="toolbar-group requires-image">
+      <button class="tool-btn" title="Export Results" aria-label="Export Results"><i class="ti ti-download" aria-hidden="true"></i><span class="btn-label">Export Results</span></button>
+    </div>
+  </div>
+
+  <!-- Body -->
+  <div class="body">
+    <div class="workspace">
+      <div class="tabbar">
+        <div class="tabchip active">Original Image</div>
+        <div class="tabchip">Segmentation Mask</div>
+        <div class="tabchip">Detection Results</div>
+        <div class="tabchip">Data Table</div>
+        <div class="tabchip">Statistics</div>
+      </div>
+
+      <div class="canvas">
+        <div class="empty-copy" id="empty-copy">
+          <div class="specimen">
+            <div class="specimen-ring"></div>
+            <i class="ti ti-droplet" aria-hidden="true"></i>
+          </div>
+          <div style="margin-top:18px" class="t1">No image loaded</div>
+          <div class="t2">Drag &amp; drop an image here, or select an image to start analysis</div>
+          <button class="empty-cta" id="btn-select-image"><i class="ti ti-upload" style="font-size:12px;margin-right:6px" aria-hidden="true"></i>Select Image</button>
+        </div>
+
+        <div class="loaded-copy" id="loaded-copy" hidden>
+          <div class="specimen loaded">
+            <div class="specimen-ring"></div>
+            <i class="ti ti-droplet" aria-hidden="true"></i>
+          </div>
+          <img class="capture-preview" id="capture-preview" alt="Latest captured image">
+          <button class="remove-image-btn" id="btn-remove-image" title="Remove image" aria-label="Remove image"><i class="ti ti-x" aria-hidden="true"></i> Remove image</button>
+        </div>
+
+        <div class="zoom-float" id="zoom-float" hidden>
+          <button title="Zoom Out" aria-label="Zoom Out"><i class="ti ti-minus" aria-hidden="true"></i></button>
+          <span>100%</span>
+          <button title="Zoom In" aria-label="Zoom In"><i class="ti ti-plus" aria-hidden="true"></i></button>
+          <button title="Reset Zoom" aria-label="Reset Zoom"><i class="ti ti-zoom-scan" aria-hidden="true"></i></button>
+          <button class="box-zoom" title="Box Zoom" aria-label="Box Zoom"><i class="ti ti-crop" aria-hidden="true"></i> Box Zoom</button>
+        </div>
+
+        <input type="file" id="file-input" accept="image/*" hidden>
+      </div>
+
+      <div class="statusline">
+        <span style="display:flex;align-items:center;gap:6px"><span class="status-dot" id="status-dot"></span><span id="status-text">Ready</span></span>
+        <span class="sep">·</span>
+        <span>Not calibrated — sizes in pixels</span>
+        <span class="sep">·</span>
+        <span>Python 3.x · OpenCV 4.x</span>
+      </div>
+    </div>
+
+    <!-- Side panel -->
+    <div class="sidepanel">
+
+      <div class="pcard">
+        <div class="pcard-title"><i class="ti ti-device-camera lead" aria-hidden="true"></i>Remote camera</div>
+        <div class="pcard-body camera-connect">
+          <label class="param-label" for="camera-url">Camera API endpoint</label>
+          <input class="param-input" id="camera-url" value="http://192.168.1.100:8000" spellcheck="false">
+          <div class="camera-row">
+            <button class="action-btn full" id="btn-connect"><i class="ti ti-plug-connected" aria-hidden="true"></i> Connect</button>
+            <button class="action-btn" id="btn-disconnect"><i class="ti ti-plug-off" aria-hidden="true"></i> Disconnect</button>
+          </div>
+          <div class="camera-state"><span class="state-dot" id="camera-state-dot"></span><span id="camera-state-text">Disconnected</span></div>
+          <div class="capture-meta"><span>Model</span><strong id="camera-model">—</strong></div>
+          <div class="capture-meta"><span>Resolution</span><strong id="camera-resolution">—</strong></div>
+          <div class="save-row">
+            <input class="param-input" id="capture-filename" value="" placeholder="image_001.jpg" aria-label="Capture filename">
+            <button class="action-btn" id="btn-save" disabled title="Save original image"><i class="ti ti-download" aria-hidden="true"></i> Save</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="pcard">
+        <div class="pcard-title"><i class="ti ti-chart-dots lead" aria-hidden="true"></i>Detection Overview</div>
+        <div class="pcard-body">
+          <div class="stat-grid">
+            <div class="stat-box"><div class="stat-num">—</div><div class="stat-lbl">Particles</div></div>
+            <div class="stat-box"><div class="stat-num">—</div><div class="stat-lbl">Time (s)</div></div>
+            <div class="stat-box"><div class="stat-num">—</div><div class="stat-lbl">Precision</div></div>
+            <div class="stat-box"><div class="stat-num">—</div><div class="stat-lbl">F1 Score</div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="pcard">
+        <div class="pcard-title"><i class="ti ti-ruler-2 lead" aria-hidden="true"></i>Calibration</div>
+        <div class="pcard-body">
+          <div class="calrow"><i class="ti ti-alert-triangle" aria-hidden="true"></i> Not calibrated — displayed sizes in pixels</div>
+        </div>
+      </div>
+
+      <div class="pcard collapsed">
+        <div class="pcard-title" onclick="this.parentElement.classList.toggle('collapsed')"><i class="ti ti-sparkles lead" aria-hidden="true"></i>Synthetic Image Parameters<i class="ti ti-chevron-down chev" aria-hidden="true"></i></div>
+        <div class="pcard-body">
+          <div class="param-grid">
+            <div class="param-item"><span class="param-label">Number of particles</span><input class="param-input" value="50"></div>
+            <div class="param-item"><span class="param-label">Shape type</span><select class="param-select"><option>Mixed</option><option>Fragment</option><option>Fiber</option><option>Sphere</option></select></div>
+            <div class="param-item"><span class="param-label">Color type</span><select class="param-select"><option>Fluorescent</option><option>Brightfield</option></select></div>
+            <div class="param-item param-check"><label><input type="checkbox" checked> Enable blur</label></div>
+            <div class="param-item"><span class="param-label">Background brightness</span><input class="param-input" value="0"></div>
+            <div class="param-item"><span class="param-label">Object brightness</span><input class="param-input" value="255"></div>
+            <div class="param-item"><span class="param-label">Width</span><input class="param-input" value="1280"></div>
+            <div class="param-item"><span class="param-label">Height</span><input class="param-input" value="1280"></div>
+            <div class="param-item full"><button class="action-btn full" style="margin-top:2px"><i class="ti ti-wand" aria-hidden="true"></i> Generate Synthetic Image</button></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="pcard collapsed requires-image" hidden>
+        <div class="pcard-title" onclick="this.parentElement.classList.toggle('collapsed')"><i class="ti ti-bolt lead" aria-hidden="true"></i>Quick Analysis Parameters<i class="ti ti-chevron-down chev" aria-hidden="true"></i></div>
+        <div class="pcard-body">
+          <div class="param-grid">
+            <div class="param-item full"><span class="param-label">Preprocessing</span><select class="param-select"><option>basic</option></select></div>
+            <div class="param-item"><span class="param-label">Blur</span><input class="param-input" value="5"></div>
+            <div class="param-item"><span class="param-label">Distance threshold</span><input class="param-input" value="0.5"></div>
+            <div class="param-item"><span class="param-label">Min area</span><input class="param-input" value="20"></div>
+            <div class="param-item"><span class="param-label">Max area</span><input class="param-input" value="10000"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="pcard collapsed requires-image" hidden>
+        <div class="pcard-title" onclick="this.parentElement.classList.toggle('collapsed')"><i class="ti ti-search lead" aria-hidden="true"></i>Deep Analysis Parameters<i class="ti ti-chevron-down chev" aria-hidden="true"></i></div>
+        <div class="pcard-body">
+          <div class="param-grid">
+            <div class="param-item full"><span class="param-label">Preprocessing</span><select class="param-select"><option>advanced</option></select></div>
+            <div class="param-item"><span class="param-label">Morphology kernel</span><input class="param-input" value="5"></div>
+            <div class="param-item"><span class="param-label">Blur</span><input class="param-input" value="3"></div>
+            <div class="param-item"><span class="param-label">Distance threshold</span><input class="param-input" value="0.4"></div>
+            <div class="param-item"><span class="param-label">Min area</span><input class="param-input" value="20"></div>
+            <div class="param-item"><span class="param-label">Max area</span><input class="param-input" value="10000"></div>
+            <div class="param-item"><span class="param-label">Min brightness</span><input class="param-input" value="0"></div>
+            <div class="param-item"><span class="param-label">Min sharpness</span><input class="param-input" value="0.0"></div>
+            <div class="param-item full"><span class="param-label">Adaptive C constant</span><input class="param-input" value="2"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="pcard requires-image" hidden>
+        <div class="pcard-title"><i class="ti ti-player-play lead" aria-hidden="true"></i>Run analysis</div>
+        <div class="pcard-body">
+          <div class="action-list">
+            <div class="action-btn"><i class="ti ti-bolt" aria-hidden="true"></i> Quick Analysis</div>
+            <div class="action-btn"><i class="ti ti-search" aria-hidden="true"></i> Deep Analysis</div>
+            <div class="action-btn full"><i class="ti ti-chart-bar" aria-hidden="true"></i> Run Both &amp; Compare</div>
+            <div class="action-btn"><i class="ti ti-report" aria-hidden="true"></i> Run Benchmark</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="pcard requires-image" hidden>
+        <div class="pcard-title"><i class="ti ti-robot lead" aria-hidden="true"></i>Machine Learning (YOLO)</div>
+        <div class="pcard-body">
+          <div class="action-list">
+            <div class="action-btn"><i class="ti ti-folder-open" aria-hidden="true"></i> Load YOLO model</div>
+            <div class="action-btn disabled"><i class="ti ti-scan" aria-hidden="true"></i> Run ML Detection</div>
+            <div class="action-btn disabled"><i class="ti ti-report-analytics" aria-hidden="true"></i> Run ML Benchmark</div>
+          </div>
+          <div class="model-status"><span class="dot-off"></span> Model not loaded</div>
+        </div>
+      </div>
+
+      <div class="pcard requires-image" hidden>
+        <div class="pcard-title"><i class="ti ti-shape lead" aria-hidden="true"></i>Shape distribution</div>
+        <div class="pcard-body">
+          <div class="shapebar"><span class="nm">Fragment</span><div class="trk"><div class="fl" style="width:58%;background:var(--slide-a)"></div></div><span class="ct">29</span></div>
+          <div class="shapebar"><span class="nm">Fiber</span><div class="trk"><div class="fl" style="width:24%;background:var(--slide-b)"></div></div><span class="ct">12</span></div>
+          <div class="shapebar"><span class="nm">Microbead</span><div class="trk"><div class="fl" style="width:12%;background:var(--slide-c)"></div></div><span class="ct">6</span></div>
+          <div class="shapebar"><span class="nm">Unknown</span><div class="trk"><div class="fl" style="width:6%;background:var(--slide-d)"></div></div><span class="ct">3</span></div>
+          <p style="font-size:10px;color:var(--muted);margin-top:6px;font-style:italic">Sample data — run analysis to update</p>
+        </div>
+      </div>
+
+      <div class="pcard requires-image" hidden>
+        <div class="pcard-title"><i class="ti ti-target-arrow lead" aria-hidden="true"></i>Ground truth</div>
+        <div class="pcard-body">
+          <div class="stat-grid">
+            <div class="stat-box"><div class="stat-num">—</div><div class="stat-lbl">GT particles</div></div>
+            <div class="stat-box"><div class="stat-num">—</div><div class="stat-lbl">Precision</div></div>
+            <div class="stat-box"><div class="stat-num">—</div><div class="stat-lbl">Recall</div></div>
+            <div class="stat-box"><div class="stat-num">—</div><div class="stat-lbl">F1 score</div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="pcard requires-image" hidden>
+        <div class="pcard-title"><i class="ti ti-adjustments lead" aria-hidden="true"></i>Quick settings</div>
+        <div class="pcard-body">
+          <div class="action-list">
+            <div class="action-btn"><i class="ti ti-bulb" aria-hidden="true"></i> Fluorescent microscopy</div>
+            <div class="action-btn"><i class="ti ti-sun" aria-hidden="true"></i> Brightfield microscopy</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="pcard requires-image" hidden>
+        <div class="pcard-title"><i class="ti ti-clipboard-text lead" aria-hidden="true"></i>Summary results</div>
+        <div class="pcard-body">
+          <div class="results-box">Run an analysis to see results here...</div>
+          <div class="export-row">
+            <div class="export-btn"><i class="ti ti-json" aria-hidden="true"></i> Export JSON</div>
+            <div class="export-btn"><i class="ti ti-table" aria-hidden="true"></i> Export CSV</div>
+          </div>
+          <div class="export-row">
+            <div class="export-btn"><i class="ti ti-database-export" aria-hidden="true"></i> Export YOLO Dataset</div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+  // ---------- Tab switching ----------
+  document.querySelectorAll('.tabchip').forEach(tab=>{
+    tab.addEventListener('click', ()=>{
+      document.querySelectorAll('.tabchip').forEach(t=>t.classList.remove('active'));
+      tab.classList.add('active');
+    });
+  });
+
+  // ---------- Application state ----------
+  let imageLoaded = false;
+  let imageUrl = '';
+  let currentFile = null;
+  let lastAnalysis = null;
+  let cameraUrl = '';
+  let cameraConnected = false;
+  let statusTimer = null;
+
+  const appEl        = document.querySelector('.app');
+  const emptyCopyEl  = document.getElementById('empty-copy');
+  const loadedCopyEl = document.getElementById('loaded-copy');
+  const zoomFloatEl  = document.getElementById('zoom-float');
+  const fileInputEl  = document.getElementById('file-input');
+  const statusDotEl  = document.getElementById('status-dot');
+  const statusTextEl = document.getElementById('status-text');
+  const previewEl = document.getElementById('capture-preview');
+  const cameraUrlEl = document.getElementById('camera-url');
+  const cameraDotEl = document.getElementById('camera-state-dot');
+  const cameraStateEl = document.getElementById('camera-state-text');
+  const cameraModelEl = document.getElementById('camera-model');
+  const cameraResolutionEl = document.getElementById('camera-resolution');
+  const filenameEl = document.getElementById('capture-filename');
+  const saveButtonEl = document.getElementById('btn-save');
+
+  function setCameraState(text, color, connected){
+    cameraStateEl.textContent = text;
+    cameraDotEl.style.background = color;
+    cameraConnected = connected;
+    document.getElementById('btn-capture').disabled = !connected;
+  }
+
+  function apiUrl(path){
+    return `${cameraUrl.replace(/\/$/, '')}${path}`;
+  }
+
+  async function refreshStatus(){
+    if(!cameraUrl) return;
+    try{
+      const response = await fetch(apiUrl('/api/status'), {signal: AbortSignal.timeout(5000)});
+      if(!response.ok) throw new Error('Status request failed');
+      const data = await response.json();
+      cameraModelEl.textContent = data.camera_model || '—';
+      const size = data.resolution || {};
+      cameraResolutionEl.textContent = size.width && size.height ? `${size.width} x ${size.height}` : '—';
+      setCameraState(data.ready ? 'Connected · Ready' : 'Connected · Camera unavailable', data.ready ? 'var(--teal)' : 'var(--amber)', Boolean(data.ready));
+    }catch(error){
+      setCameraState('Connection lost', 'var(--rust)', false);
+    }
+  }
+
+  async function connectCamera(){
+    cameraUrl = cameraUrlEl.value.trim().replace(/\/$/, '');
+    if(!cameraUrl){ setCameraState('Enter a camera endpoint', 'var(--rust)', false); return; }
+    setCameraState('Connecting...', 'var(--amber)', false);
+    await refreshStatus();
+    clearInterval(statusTimer);
+    statusTimer = setInterval(refreshStatus, 10000);
+  }
+
+  function disconnectCamera(){
+    clearInterval(statusTimer);
+    cameraUrl = '';
+    setCameraState('Disconnected', 'var(--muted)', false);
+    cameraModelEl.textContent = '—';
+    cameraResolutionEl.textContent = '—';
+  }
+
+  // Central function: every part of the UI reads from `imageLoaded`.
+  function updateUIState(){
+    // Toolbar: .requires-image groups are shown/hidden via the .app.has-image /
+    // .app.no-image CSS rules below, driven by this class toggle.
+    appEl.classList.toggle('has-image', imageLoaded);
+    appEl.classList.toggle('no-image', !imageLoaded);
+
+    // Canvas
+    emptyCopyEl.hidden  = imageLoaded;
+    loadedCopyEl.hidden = !imageLoaded;
+    zoomFloatEl.hidden  = !imageLoaded;
+
+    // Side panel: every card flagged .requires-image
+    document.querySelectorAll('.sidepanel .requires-image').forEach(card=>{
+      card.hidden = !imageLoaded;
+    });
+
+    // Status line
+    statusDotEl.style.background = imageLoaded ? 'var(--teal)' : 'var(--muted)';
+    statusTextEl.textContent = imageLoaded ? 'Image loaded' : (cameraConnected ? 'Camera ready' : 'Ready');
+    saveButtonEl.disabled = !imageLoaded;
+  }
+
+  function loadImage(url, file=null){
+    imageLoaded = true;
+    if(url){
+      imageUrl = url;
+      previewEl.src = url;
+      loadedCopyEl.classList.add('has-preview');
+    }
+    if(file) currentFile = file;
+    updateUIState();
+  }
+
+  function removeImage(){
+    imageLoaded = false;
+    currentFile = null;
+    lastAnalysis = null;
+    if(imageUrl) URL.revokeObjectURL(imageUrl);
+    imageUrl = '';
+    previewEl.removeAttribute('src');
+    loadedCopyEl.classList.remove('has-preview');
+    updateUIState();
+  }
+
+  async function captureFromCamera(){
+    if(!cameraConnected || !cameraUrl) return;
+    const button = document.getElementById('btn-capture');
+    button.disabled = true;
+    statusTextEl.textContent = 'Capturing...';
+    try{
+      const response = await fetch(apiUrl('/api/capture'), {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({filename: filenameEl.value.trim() || undefined}),
+        signal: AbortSignal.timeout(35000)
+      });
+      if(!response.ok){
+        const error = await response.json().catch(()=>({error: 'Capture failed'}));
+        throw new Error(error.error || 'Capture failed');
+      }
+      const blob = await response.blob();
+      const file = new File([blob], filenameEl.value.trim() || 'capture.jpg', {type: blob.type || 'image/jpeg'});
+      loadImage(URL.createObjectURL(blob), file);
+      const width = response.headers.get('X-Capture-Width');
+      const height = response.headers.get('X-Capture-Height');
+      if(width && height) cameraResolutionEl.textContent = `${width} x ${height}`;
+      statusTextEl.textContent = `Captured ${Math.round(blob.size / 1024)} KB`;
+    }catch(error){
+      statusTextEl.textContent = error.name === 'TimeoutError' ? 'Request timeout' : error.message;
+      setCameraState(error.name === 'TimeoutError' ? 'Request timeout' : 'Connection lost', 'var(--rust)', false);
+    }finally{
+      button.disabled = !cameraConnected;
+      updateUIState();
+    }
+  }
+
+  async function saveImage(){
+    if(!imageUrl) return;
+    const filename = filenameEl.value.trim() || `IMG_${new Date().toISOString().replace(/[-:TZ.]/g, '').slice(0, 14)}.jpg`;
+    try{
+      if(window.showSaveFilePicker){
+        const handle = await window.showSaveFilePicker({suggestedName: filename, types: [{description: 'JPEG image', accept: {'image/jpeg': ['.jpg']}}]});
+        const writable = await handle.createWritable();
+        await writable.write(await fetch(imageUrl).then(response => response.blob()));
+        await writable.close();
+      }else{
+        const link = document.createElement('a');
+        link.href = imageUrl;
+        link.download = filename;
+        link.click();
+      }
+      statusTextEl.textContent = `Saved ${filename}`;
+    }catch(error){
+      if(error.name !== 'AbortError') statusTextEl.textContent = 'Unable to save image';
+    }
+  }
+
+  async function apiError(response){
+    const body = await response.json().catch(()=>null);
+    return body && body.detail ? (typeof body.detail === 'string' ? body.detail : JSON.stringify(body.detail)) : `Request failed (${response.status})`;
+  }
+
+  async function runAnalysis(method){
+    if(!currentFile){ statusTextEl.textContent = 'Please upload an image first'; return; }
+    statusTextEl.textContent = `Running ${method} analysis...`;
+    const form = new FormData();
+    form.append('file', currentFile);
+    form.append('method', method);
+    form.append('include_mask', 'true');
+    form.append('include_annotated', 'true');
+    if(method === 'quick') form.append('preprocess_method', 'basic');
+    if(method === 'deep') form.append('preprocess_method', 'advanced');
+    if(method === 'ml') form.append('confidence_threshold', '0.25');
+    try{
+      const response = await fetch('/api/analyze', {method:'POST', body:form});
+      if(!response.ok) throw new Error(await apiError(response));
+      const data = await response.json();
+      lastAnalysis = data;
+      previewEl.src = data.annotated_image || imageUrl;
+      statusTextEl.textContent = `${method.toUpperCase()} analysis complete`;
+      updateOverview(data);
+      updateSummary(data);
+      updateShapeDistribution(data.features || []);
+      switchTab('Detection Results');
+    }catch(error){
+      statusTextEl.textContent = error.message;
+    }
+  }
+
+  async function runBoth(){
+    if(!currentFile){ statusTextEl.textContent = 'Please upload an image first'; return; }
+    statusTextEl.textContent = 'Running quick and deep analysis...';
+    try{
+      const results = {};
+      for(const method of ['quick','deep']){
+        const form = new FormData();
+        form.append('file', currentFile);
+        form.append('method', method);
+        form.append('preprocess_method', method === 'quick' ? 'basic' : 'advanced');
+        const response = await fetch('/api/analyze', {method:'POST', body:form});
+        if(!response.ok) throw new Error(await apiError(response));
+        results[method] = await response.json();
+      }
+      lastAnalysis = results;
+      document.querySelector('.results-box').innerHTML =
+        `<strong>Quick:</strong> ${results.quick.num_detections} particles (${results.quick.processing_time.toFixed(3)} s)<br>` +
+        `<strong>Deep:</strong> ${results.deep.num_detections} particles (${results.deep.processing_time.toFixed(3)} s)`;
+      updateShapeDistribution(results.deep.features || []);
+      statusTextEl.textContent = 'Quick and deep comparison complete';
+      switchTab('Detection Results');
+    }catch(error){
+      statusTextEl.textContent = error.message;
+    }
+  }
+
+  function updateOverview(data){
+    const boxes = document.querySelectorAll('.stat-grid .stat-num');
+    if(boxes.length >= 2){
+      boxes[0].textContent = data.num_detections;
+      boxes[1].textContent = Number(data.processing_time).toFixed(3);
+    }
+  }
+
+  function updateSummary(data){
+    const summary = document.querySelector('.results-box');
+    if(summary) summary.textContent =
+      `Detected ${data.num_detections} particles in ${Number(data.processing_time).toFixed(3)} seconds. ` +
+      `Background: ${data.background_color || 'unknown'}.`;
+  }
+
+  function updateShapeDistribution(features){
+    const counts = {};
+    features.forEach(feature=>{
+      const shape = feature.shape || 'Unknown';
+      counts[shape] = (counts[shape] || 0) + 1;
+    });
+    const bars = document.querySelectorAll('.shapebar');
+    const entries = Object.entries(counts).slice(0, bars.length);
+    bars.forEach((bar,index)=>{
+      bar.style.display = entries[index] ? '' : 'none';
+      if(entries[index]){
+        bar.querySelector('.nm').textContent = entries[index][0];
+        bar.querySelector('.ct').textContent = entries[index][1];
+      }
+    });
+  }
+
+  function switchTab(name){
+    document.querySelectorAll('.tabchip').forEach(tab=>{
+      tab.classList.toggle('active', tab.textContent.trim() === name);
+    });
+  }
+
+  async function generateSynthetic(){
+    statusTextEl.textContent = 'Generating synthetic image...';
+    const body = {num_particles:50, shape_type:'Mixed', color_type:'Fluorescent', enable_blur:true, blur_kernel:10,
+      enable_glow:true, glow_intensity:0.4, glow_sigma_min:2.5, glow_sigma_max:6.0,
+      background_noise_min:0.0, background_noise_max:0.02, image_width:1280, image_height:1280,
+      background_brightness:0, particle_brightness:255};
+    try{
+      const response = await fetch('/api/generate', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
+      if(!response.ok) throw new Error(await apiError(response));
+      const data = await response.json();
+      const blob = await (await fetch(data.image)).blob();
+      loadImage(URL.createObjectURL(blob), new File([blob], 'synthetic.png', {type:'image/png'}));
+      statusTextEl.textContent = `Generated ${data.num_particles} particles`;
+    }catch(error){
+      statusTextEl.textContent = error.message;
+    }
+  }
+
+  function exportJson(){
+    if(!lastAnalysis){ statusTextEl.textContent = 'Run an analysis before exporting'; return; }
+    const blob = new Blob([JSON.stringify(lastAnalysis, null, 2)], {type:'application/json'});
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = 'analysis_result.json';
+    link.click();
+  }
+
+  function exportCsv(){
+    if(!lastAnalysis){ statusTextEl.textContent = 'Run an analysis before exporting'; return; }
+    const analysis = lastAnalysis.deep || lastAnalysis.quick || lastAnalysis;
+    const features = analysis.features || [];
+    const csv = ['id,shape,color,area,centroid_x,centroid_y',
+      ...features.map(feature=>[
+        feature.id ?? '', feature.shape ?? '', feature.color ?? '', feature.area ?? '',
+        feature.centroid ? feature.centroid[0] : '', feature.centroid ? feature.centroid[1] : ''
+      ].map(value=>`"${String(value).replaceAll('"','""')}"`).join(','))].join('\n');
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([csv], {type:'text/csv'}));
+    link.download = 'analysis_result.csv';
+    link.click();
+  }
+
+  // Upload Image -> opens the file picker; a chosen file marks the image loaded
+  document.getElementById('btn-upload').addEventListener('click', ()=> fileInputEl.click());
+  document.getElementById('btn-select-image').addEventListener('click', ()=> fileInputEl.click());
+  fileInputEl.addEventListener('change', ()=>{
+    if(fileInputEl.files && fileInputEl.files.length){
+      const file = fileInputEl.files[0];
+      loadImage(URL.createObjectURL(file), file);
+    }
+  });
+
+  document.getElementById('btn-capture').addEventListener('click', captureFromCamera);
+  document.getElementById('btn-connect').addEventListener('click', connectCamera);
+  document.getElementById('btn-disconnect').addEventListener('click', disconnectCamera);
+  saveButtonEl.addEventListener('click', saveImage);
+  document.getElementById('btn-generate').addEventListener('click', generateSynthetic);
+
+  document.querySelector('[title="Quick Analysis"]').addEventListener('click', ()=>runAnalysis('quick'));
+  document.querySelector('[title="Deep Analysis"]').addEventListener('click', ()=>runAnalysis('deep'));
+  document.querySelector('[title="ML Detection"]').addEventListener('click', ()=>runAnalysis('ml'));
+  document.querySelector('[title="Run Both & Compare"]').addEventListener('click', runBoth);
+  document.querySelectorAll('.action-btn').forEach(button=>{
+    const text = button.textContent.trim();
+    if(text === 'Quick Analysis') button.addEventListener('click', ()=>runAnalysis('quick'));
+    if(text === 'Deep Analysis') button.addEventListener('click', ()=>runAnalysis('deep'));
+    if(text === 'Run Both & Compare') button.addEventListener('click', runBoth);
+  });
+  document.querySelectorAll('.export-btn').forEach(button=>{
+    if(button.textContent.includes('Export JSON')) button.addEventListener('click', exportJson);
+    if(button.textContent.includes('Export CSV')) button.addEventListener('click', exportCsv);
+  });
+
+  // Remove image -> back to empty state
+  document.getElementById('btn-remove-image').addEventListener('click', removeImage);
+
+  // Drag & drop onto the canvas also counts as loading an image
+  const canvasEl = document.querySelector('.canvas');
+  ['dragover'].forEach(evt=>{
+    canvasEl.addEventListener(evt, e=>{ e.preventDefault(); });
+  });
+  canvasEl.addEventListener('drop', e=>{
+    e.preventDefault();
+    if(e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length){
+      const file = e.dataTransfer.files[0];
+      if(file.type.startsWith('image/')) loadImage(URL.createObjectURL(file), file);
+    }
+  });
+
+  // Initial render
+  fetch('/api/health').then(response=>response.ok ? response.json() : null).then(data=>{
+    if(!data) return;
+    const status = document.querySelector('.model-status');
+    if(status) status.innerHTML = `<span class="dot-off"></span>${data.yolo_loaded ? `Model loaded: ${data.active_model}` : 'Model ready to load'}`;
+  }).catch(()=>{});
+  updateUIState();
+</script>
+
+</body>
+</html>
