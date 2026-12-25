@@ -5116,16 +5116,16 @@ class MicroplasticAnalyzerGUI(QMainWindow):
 
                 # Define category order and colors
                 all_categories = [
-                    'Nanoplastic (<10 μm)',
-                    'Small Microplastic (10-100 μm)',
+                    'Nanoplastic (<1 μm)',
+                    'Small Microplastic (1-100 μm)',
                     'Medium Microplastic (100-1000 μm)',
                     'Large Microplastic (1-5 mm)',
                     'Macroplastic (>5 mm)'
                 ]
 
                 category_colors = {
-                    'Nanoplastic (<10 μm)': '#E91E63',
-                    'Small Microplastic (10-100 μm)': '#2196F3',
+                    'Nanoplastic (<1 μm)': '#E91E63',
+                    'Small Microplastic (1-100 μm)': '#2196F3',
                     'Medium Microplastic (100-1000 μm)': '#4CAF50',
                     'Large Microplastic (1-5 mm)': '#FF9800',
                     'Macroplastic (>5 mm)': '#9C27B0'
@@ -5185,8 +5185,8 @@ class MicroplasticAnalyzerGUI(QMainWindow):
                         '2. Input camera parameters or reference object\n'
                         '3. Apply calibration\n\n'
                         'Size categories:\n'
-                        '  • Nanoplastic: <10 μm\n'
-                        '  • Small Microplastic: 10-100 μm\n'
+                        '  • Nanoplastic: <1 μm\n'
+                        '  • Small Microplastic: 1-100 μm\n'
                         '  • Medium Microplastic: 100-1000 μm\n'
                         '  • Large Microplastic: 1-5 mm\n'
                         '  • Macroplastic: >5 mm',

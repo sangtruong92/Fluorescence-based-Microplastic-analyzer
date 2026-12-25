@@ -60,6 +60,9 @@ There are two ways to start it, and both use the same analysis code:
 
 ### Corrections
 
+- "Nanoplastic" now means smaller than 1 µm, the usual definition, instead of
+  10 µm. Particles from 1 to 100 µm are "Small Microplastic". Results exported
+  earlier with sizes in micrometers used the old limit.
 - Exported files are saved in the desktop window. Before, it dropped them
   without a message.
 - Dataset export and benchmarks work in folders with accents in their names.
@@ -98,8 +101,6 @@ The camera code was tested with simulated cameras only. Please check:
 ## Suggested next steps
 
 1. Label a set of real fluorescence images and benchmark on them.
-2. Review the size categories. The program calls everything below 10 µm
-   "Nanoplastic", while nanoplastics are usually defined as smaller than 1 µm.
-3. Compare the ground truth of a single image in the interface.
-4. Include the icons and fonts in the program so they also work offline.
-5. Add a password to the Raspberry Pi service before using it on a shared network.
+2. Compare the ground truth of a single image in the interface.
+3. Include the icons and fonts in the program so they also work offline.
+4. Add a password to the Raspberry Pi service before using it on a shared network.

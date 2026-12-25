@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 
 from api import storage
 from api.routers import calibration
+from src.core.calibration import CameraCalibration
 
 
 class CalibrationApiTests(unittest.TestCase):
@@ -51,6 +52,12 @@ class CalibrationApiTests(unittest.TestCase):
         self.assertEqual((feature["area_um2"], feature["perimeter_um"]), (400, 80))
         self.assertAlmostEqual(feature["diameter_um"], 2 * math.sqrt(400 / math.pi))
         self.assertEqual(empty, {})
+
+    def test_size_categories(self):
+        category = CameraCalibration(1.0).get_size_category
+        for diameter, name in ((0.99, "Nanoplastic"), (1, "Small"), (9.9, "Small"), (99.9, "Small"), (100, "Medium")):
+            with self.subTest(diameter=diameter):
+                self.assertTrue(category(diameter).startswith(name))
 
     def test_calibration_is_remembered_until_removed(self):
         self.assertIsNone(self.client.get("/api/calibration/saved").json()["calibration"])

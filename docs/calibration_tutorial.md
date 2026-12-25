@@ -197,13 +197,13 @@ for i, feature in enumerate(result.features):
 Particle 1:
   Area: 1234.5 μm²
   Diameter: 39.6 μm
-  Category: Small Microplastic (10-100 μm)
+  Category: Small Microplastic (1-100 μm)
   Shape: Microbead/Pellet
 
 Particle 2:
   Area: 3850.2 μm²
   Diameter: 70.0 μm
-  Category: Small Microplastic (10-100 μm)
+  Category: Small Microplastic (1-100 μm)
   Shape: Fragment
 ```
 
