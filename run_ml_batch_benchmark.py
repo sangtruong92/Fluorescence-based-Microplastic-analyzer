@@ -27,7 +27,7 @@ MODEL_PATH = 'src/ml/yolo26m_v2/best.pt'
 # Mirrors GUI widget defaults in src/gui/main_window.py (get_analysis_params)
 QUICK_PARAMS = PreprocessingParams(method='basic', min_area=20, max_area=10000, blur=5, distance_thresh=0.5)
 DEEP_PARAMS = PreprocessingParams(
-    method='advanced', min_area=20, max_area=10000, blur=3, distance_thresh=0.4,
+    method='basic', min_area=20, max_area=10000, blur=3, distance_thresh=0.4,
     marker_size=5, brightness_threshold=0, min_blur_score=0.0, adaptive_c_value=2,
 )
 

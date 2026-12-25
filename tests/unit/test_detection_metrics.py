@@ -7,6 +7,7 @@ from src.analysis.detection_metrics import (
     match_detections,
     normalize_benchmark_class,
     parse_benchmark_ground_truth,
+    parse_yolo_ground_truth_labels,
     unavailable_evaluation,
 )
 
@@ -70,6 +71,41 @@ class DetectionMetricsTests(unittest.TestCase):
         self.assertEqual(parsed[0]["bbox_xywh"], [1.0, 2.0, 3.0, 4.0])
         with self.assertRaisesRegex(ValueError, "Bounding Box"):
             parse_benchmark_ground_truth("Total Particles: 1\n\nParticle 1:\n  Shape: Fiber\n")
+
+    def test_legacy_ground_truth_uses_matching_yolo_boxes(self):
+        labels = parse_yolo_ground_truth_labels(
+            "0 0.5 0.5 0.25 0.5\n",
+            image_size=(100, 80),
+            class_names=["Microbead/Pellet"],
+        )
+        parsed = parse_benchmark_ground_truth(
+            "Total Particles: 1\n\nParticle 1:\n  Shape: Microbead\n  Position: (50, 40)\n",
+            image_size=(100, 80),
+            bbox_overrides=labels,
+        )
+        self.assertEqual(parsed[0]["class_name"], "Microbead/Pellet")
+        self.assertEqual(parsed[0]["bbox_xywh"], [37.5, 20.0, 25.0, 40.0])
+
+    def test_ground_truth_yolo_box_class_must_match_particle(self):
+        labels = parse_yolo_ground_truth_labels(
+            "0 0.5 0.5 0.25 0.5\n",
+            image_size=(100, 80),
+            class_names=["Microbead/Pellet"],
+        )
+        with self.assertRaisesRegex(ValueError, "does not match"):
+            parse_benchmark_ground_truth(
+                "Total Particles: 1\n\nParticle 1:\n  Shape: Fiber\n",
+                image_size=(100, 80),
+                bbox_overrides=labels,
+            )
+
+    def test_yolo_label_outside_image_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "inside the image"):
+            parse_yolo_ground_truth_labels(
+                "0 0.99 0.5 0.1 0.2\n",
+                image_size=(100, 80),
+                class_names=["Microbead/Pellet"],
+            )
 
     def test_malformed_bbox_is_rejected(self):
         for bbox in ((0, 0, 0, 1), (-1, 0, 1, 1), (0, 0, float("nan"), 1)):

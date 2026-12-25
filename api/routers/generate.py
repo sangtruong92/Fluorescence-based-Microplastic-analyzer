@@ -13,6 +13,7 @@ from typing import Optional
 import cv2
 from fastapi import APIRouter, BackgroundTasks, HTTPException
 
+from api import storage
 from api.jobs import create_job, get_job, update_job
 from api.schemas import (
     ExportYoloDatasetRequest,
@@ -65,7 +66,7 @@ def _execute_dataset_generation(job_id: str, request: GenerateDatasetRequest) ->
             image_rgb, ground_truth = generator.generate(synthetic_params)
             image_bgr = cv2.cvtColor(image_rgb, cv2.COLOR_RGB2BGR)
             stem = f"synthetic_{i:03d}"
-            cv2.imwrite(str(dataset_dir / f"{stem}.png"), image_bgr)
+            YOLODatasetExporter.write_png(dataset_dir / f"{stem}.png", image_bgr)
             YOLODatasetExporter.save_detailed_ground_truth(
                 dataset_dir / f"{stem}_groundtruth.txt", ground_truth
             )
@@ -112,11 +113,13 @@ def _execute_yolo_dataset_export(job_id: str, request: ExportYoloDatasetRequest)
     try:
         update_job(job_id, status=JobStatus.running)
         stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-        output_dir = Path("data") / f"{request.dataset_name}_{stamp}"
+        parent = Path(request.output_dir) if request.output_dir else storage.DATASETS_DIR
+        output_dir = parent / f"{request.dataset_name}_{stamp}"
         generator = SyntheticImageGenerator()
         synthetic_params = _to_synthetic_params(request.params)
 
         split_counts = {"train": request.train_images, "val": request.val_images, "test": request.test_images}
+        total = sum(split_counts.values())
         exported = {}
         for split, count in split_counts.items():
             exported_count = 0
@@ -129,8 +132,10 @@ def _execute_yolo_dataset_export(job_id: str, request: ExportYoloDatasetRequest)
                     output_dir,
                     split=split,
                 )
-            exported[split] = exported_count
-            update_job(job_id, status=JobStatus.running, result={"progress": dict(exported)})
+                exported[split] = exported_count
+                update_job(job_id, result={
+                    "progress": dict(exported), "generated": sum(exported.values()), "total": total,
+                })
 
         YOLODatasetExporter.create_dataset_yaml(output_dir, dataset_name=request.dataset_name)
         update_job(
@@ -147,7 +152,9 @@ def start_yolo_dataset_export(
     request: ExportYoloDatasetRequest, background_tasks: BackgroundTasks
 ) -> JobResponse:
     """Generate a full YOLO-trainable dataset (images/ + labels/ + dataset.yaml)
-    under data/<dataset_name>_<timestamp>/, ready for YOLO training as-is."""
+    in a new <dataset_name>_<timestamp> folder, ready for YOLO training as-is."""
+    if request.output_dir and not (Path(request.output_dir).is_absolute() and Path(request.output_dir).is_dir()):
+        raise HTTPException(status_code=400, detail=f"Folder not found: {request.output_dir}")
     job_id = create_job()
     background_tasks.add_task(_execute_yolo_dataset_export, job_id, request)
     return JobResponse(**get_job(job_id))

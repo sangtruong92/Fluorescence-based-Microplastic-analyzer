@@ -161,7 +161,10 @@ class MLBenchmarkAnalyzer:
                     # Full-precision box (not int(x,y,w,h) used for array
                     # indexing above), so IoU matching against GT does not
                     # silently lose up to ~1px per side on small particles.
-                    'bbox_global': [float(x1), float(y1), float(x2 - x1), float(y2 - y1)]
+                    'bbox_global': [float(x1), float(y1), float(x2 - x1), float(y2 - y1)],
+                    'segmentation_ok': segmentation_ok,
+                    'bbox_fallback': bbox_fallback,
+                    'roi_mask_pixels': int(np.count_nonzero(roi_mask))
                 })
         
         # Diagnostics summary for ML detections

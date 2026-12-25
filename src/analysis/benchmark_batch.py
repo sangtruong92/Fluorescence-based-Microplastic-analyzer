@@ -10,12 +10,17 @@ import cv2
 import numpy as np
 
 from config.constants import BENCHMARK_EVALUATION_IOU_THRESHOLD
+from src.analysis.benchmark_dataset import (
+    find_ground_truth_file,
+    list_benchmark_images,
+    load_ground_truth,
+    resolve_benchmark_image_folder,
+)
 from src.analysis.benchmark_snapshot import sha256_file
 from src.analysis.detection_metrics import (
     evaluate_detection_dataset,
     legacy_count_agreement,
     normalize_benchmark_class,
-    parse_benchmark_ground_truth,
     unavailable_evaluation,
 )
 
@@ -246,29 +251,34 @@ def build_ml_batch_payload(
 
 
 def load_benchmark_images(dataset_dir: Path) -> List[Dict[str, Any]]:
-    """Load *.png + matching *_groundtruth.txt pairs into the images_data
+    """Load images + matching *_groundtruth.txt pairs into the images_data
     shape run_analyzer_over_images()/build_ml_batch_payload() expect.
+    A YOLO dataset folder is resolved to its test split when it has one.
 
     Shared by api/routers/benchmark.py and run_ml_batch_benchmark.py, which
     previously each had their own near-identical copy of this loop.
     """
-    image_files = sorted(dataset_dir.glob("*.png"), key=lambda p: p.as_posix().lower())
+    image_folder, _ = resolve_benchmark_image_folder(dataset_dir)
+    if image_folder is None:
+        raise ValueError(f"{dataset_dir} contains several datasets; choose one of them")
+    image_files = list_benchmark_images(image_folder)
     if not image_files:
-        raise FileNotFoundError(f"no .png images found under {dataset_dir}")
+        raise FileNotFoundError(f"no images found under {dataset_dir}")
     images_data: List[Dict[str, Any]] = []
     for img_path in image_files:
-        image_bgr = cv2.imread(str(img_path))
+        # cv2.imread cannot open folder names with accents on Windows.
+        data = np.fromfile(img_path, dtype=np.uint8)
+        image_bgr = cv2.imdecode(data, cv2.IMREAD_COLOR) if data.size else None
         if image_bgr is None:
             continue
         image = cv2.cvtColor(image_bgr, cv2.COLOR_BGR2RGB)
-        gt_path = img_path.parent / f"{img_path.stem}_groundtruth.txt"
+        gt_path = find_ground_truth_file(img_path)
         ground_truth_data: List[Dict[str, Any]] = []
         ground_truth_error = None
-        if gt_path.exists():
+        if gt_path:
             try:
-                content = gt_path.read_text().strip()
-                ground_truth_data = parse_benchmark_ground_truth(
-                    content, image_size=(image.shape[1], image.shape[0])
+                ground_truth_data = load_ground_truth(
+                    img_path, gt_path, (image.shape[1], image.shape[0])
                 )
             except Exception as exc:  # noqa: BLE001 - recorded per-image, not fatal
                 ground_truth_error = str(exc)
@@ -280,7 +290,7 @@ def load_benchmark_images(dataset_dir: Path) -> List[Dict[str, Any]]:
             "ground_truth_data": ground_truth_data,
             "name": img_path.stem,
             "source_path": str(img_path.resolve()),
-            "ground_truth_path": str(gt_path.resolve()) if gt_path.exists() else None,
+            "ground_truth_path": str(gt_path.resolve()) if gt_path else None,
             "ground_truth_error": ground_truth_error,
         })
     return images_data

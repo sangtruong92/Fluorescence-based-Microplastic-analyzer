@@ -229,10 +229,10 @@ class CameraCalibration:
         Returns:
             str: Size category
         """
-        if diameter_um < 10:
-            return "Nanoplastic (<10 μm)"
+        if diameter_um < 1:
+            return "Nanoplastic (<1 μm)"
         elif diameter_um < 100:
-            return "Small Microplastic (10-100 μm)"
+            return "Small Microplastic (1-100 μm)"
         elif diameter_um < 1000:
             return "Medium Microplastic (100-1000 μm)"
         elif diameter_um < 5000:

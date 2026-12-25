@@ -16,10 +16,13 @@ from matplotlib.backends.backend_qt5agg import FigureCanvasQTAgg as FigureCanvas
 import sys
 import platform
 import logging
+import math
+import numbers
 import cv2
 import numpy as np
 import json
 import os
+import re
 from pathlib import Path
 try:
     from picamera2 import Picamera2
@@ -39,6 +42,132 @@ matplotlib.use('Qt5Agg')
 
 
 logger = logging.getLogger(__name__)
+
+
+def _camera_settings_group(camera_key: str) -> str:
+    safe_key = camera_key.replace("/", "_").replace("\\", "_")
+    return f"camera_setup/{safe_key}"
+
+
+def _load_camera_settings(camera_key: str) -> dict:
+    settings = QtCore.QSettings("FL-MPA", "MicroplasticAnalyzer")
+    settings.beginGroup(_camera_settings_group(camera_key))
+    values = {key: settings.value(key) for key in settings.childKeys()}
+    settings.endGroup()
+    return values
+
+
+def _save_camera_setting(camera_key: str, name: str, value):
+    settings = QtCore.QSettings("FL-MPA", "MicroplasticAnalyzer")
+    settings.setValue(f"{_camera_settings_group(camera_key)}/{name}", value)
+    settings.sync()
+    if settings.status() != QtCore.QSettings.NoError:
+        logger.warning("Could not save camera setting '%s' for %s", name, camera_key)
+
+
+def _camera_numeric_values(values, *, integer=False):
+    """Keep scalar numeric camera options, including Qt list-plus-flag results."""
+    numeric_values = []
+    ignored_values = []
+
+    def collect_scalar(value):
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, numbers.Real)
+            or not math.isfinite(float(value))
+        ):
+            if not isinstance(value, bool):
+                ignored_values.append(value)
+            return
+        numeric_values.append(int(value) if integer else float(value))
+
+    if (
+        isinstance(values, tuple)
+        and len(values) == 2
+        and isinstance(values[0], (list, tuple))
+        and (isinstance(values[1], bool) or values[1] is None)
+    ):
+        options = values[0]
+    else:
+        options = values
+
+    if isinstance(options, (list, tuple)):
+        for value in options:
+            if isinstance(value, (list, tuple)):
+                ignored_values.append(value)
+            else:
+                collect_scalar(value)
+    else:
+        collect_scalar(options)
+
+    if ignored_values:
+        logger.warning(
+            "Ignoring non-scalar values returned for camera controls: %r",
+            ignored_values,
+        )
+    return numeric_values
+
+
+def _normalize_camera_shutter_speeds(values):
+    """Normalize documented seconds and denominator-style driver values."""
+    speeds = _camera_numeric_values(values)
+    if not speeds or any(value <= 0 for value in speeds):
+        return []
+
+    # Some Windows camera drivers return shutter denominators (1/8192 s,
+    # 1/4096 s, ...) instead of Qt's documented seconds.
+    denominator_style = (
+        len(speeds) > 1
+        and all(value >= 2 and value.is_integer() for value in speeds)
+        and all(
+            speeds[index] == speeds[index - 1] / 2
+            for index in range(1, len(speeds))
+        )
+    )
+    if denominator_style:
+        speeds = [1.0 / value for value in speeds]
+    return sorted(set(speeds))
+
+
+def _manual_shutter_seconds(value_microseconds, supported_speeds, continuous):
+    """Clamp typed microseconds to range and nearest supported discrete speed."""
+    requested_seconds = max(0.0, float(value_microseconds)) / 1_000_000
+    if not supported_speeds:
+        raise ValueError("The camera did not report supported shutter speeds")
+    requested_seconds = min(
+        max(requested_seconds, supported_speeds[0]),
+        supported_speeds[-1],
+    )
+    if continuous:
+        return requested_seconds
+    return min(
+        supported_speeds,
+        key=lambda speed: abs(speed - requested_seconds),
+    )
+
+
+def _apply_manual_shutter_speed(exposure, value, manual_mode):
+    """Switch camera exposure to manual before requesting a shutter speed."""
+    exposure.setExposureMode(int(manual_mode))
+    exposure.setManualShutterSpeed(float(value))
+
+
+def _apply_automatic_shutter_speed(exposure, automatic_mode):
+    """Restore automatic exposure using Qt's no-argument API."""
+    exposure.setExposureMode(int(automatic_mode))
+    exposure.setAutoShutterSpeed()
+
+
+def _camera_supports_exposure_mode(exposure, mode):
+    """Return whether Qt reports an exposure mode as supported."""
+    return bool(exposure.isExposureModeSupported(mode))
+
+
+def _configure_exposure_compensation_control(widget):
+    """Configure the EV compensation range exposed by the USB camera UI."""
+    widget.setRange(-8.0, 4.0)
+    widget.setSingleStep(0.25)
+
 
 # Machine Learning imports - handle PyTorch compatibility issues
 
@@ -691,13 +820,13 @@ class MicroplasticAnalyzerGUI(QMainWindow):
         deep_layout.addWidget(QLabel("Preprocess:"), 0, 0)
         self.deep_method = QComboBox()
         self.deep_method.addItems(
-            ['adaptive', 'advanced', 'watershed'])  # Deep: 3 methods
-        # Default to 'advanced' (auto-detects background)
-        self.deep_method.setCurrentIndex(1)
+            ['basic', 'adaptive', 'advanced', 'watershed'])
+        self.deep_method.setCurrentText('basic')
         self.deep_method.setToolTip(
             "Deep Analysis Methods:\n"
+            "• basic: Conservative Otsu segmentation; favors precision but may miss particles\n"
             "• adaptive: CLAHE + local threshold (fluorescent)\n"
-            "• advanced: Multi-channel RGB (auto-detects background)\n"
+            "• advanced: More sensitive multi-channel RGB (may add false positives)\n"
             "• watershed: Separates touching particles"
         )
         deep_layout.addWidget(self.deep_method, 0, 1, 1, 3)
@@ -927,7 +1056,7 @@ class MicroplasticAnalyzerGUI(QMainWindow):
         return panel
 
     def _load_default_yolo_model(self):
-        """Load the first bundled YOLO model when ML dependencies are available."""
+        """Load the preferred bundled YOLO model, falling back when absent."""
         if not YOLO_AVAILABLE:
             self.ml_model_label.setText(
                 "YOLO unavailable: install PyTorch and Ultralytics"
@@ -938,6 +1067,7 @@ class MicroplasticAnalyzerGUI(QMainWindow):
         project_root = Path(__file__).resolve().parents[2]
         model_paths = (
             project_root / "src" / "ml" / "YoloV8s_v3" / "best.pt",
+            project_root / "src" / "ml" / "yolo26m_v2" / "best.pt",
             project_root / "src" / "ml" / "FPT_Team_Yolo26" /
             "FPT_Team_Yolo26" / "weights" / "best.pt",
         )
@@ -1636,7 +1766,13 @@ class MicroplasticAnalyzerGUI(QMainWindow):
             dialog.accept()
 
         def on_camera_error(_error):
-            status_label.setText(f"Camera error: {camera.errorString()}")
+            error_message = camera.errorString()
+            status_label.setText(f"Camera error: {error_message}")
+            logger.warning(
+                "Qt USB camera reported error %s: %s",
+                _error,
+                error_message,
+            )
 
         def on_capture_error(_request_id, _error, message):
             status_label.setText(f"Capture error: {message}")
@@ -1657,6 +1793,9 @@ class MicroplasticAnalyzerGUI(QMainWindow):
 
         try:
             camera.start()
+            self._add_windows_usb_camera_controls(
+                layout, camera, camera_info
+            )
             result = dialog.exec_()
         except Exception as error:
             QMessageBox.critical(
@@ -1690,6 +1829,328 @@ class MicroplasticAnalyzerGUI(QMainWindow):
         self.results_text.append(f"Image captured from {camera_name}")
         self.results_text.append(f"  Resolution: {width}x{height}")
 
+    def _add_windows_usb_camera_controls(self, layout, camera, camera_info):
+        """Add and persist USB camera controls reported by Qt Multimedia."""
+        from PyQt5.QtMultimedia import QCameraExposure, QCameraFocus
+
+        device_name = camera_info.deviceName()
+        if isinstance(device_name, bytes):
+            device_name = device_name.decode("utf-8", errors="replace")
+        camera_key = f"usb_{device_name or camera_info.description()}"
+        saved = _load_camera_settings(camera_key)
+
+        setup_group = QGroupBox("Camera setup (saved automatically)")
+        setup_form = QFormLayout(setup_group)
+        status_label = QLabel(
+            "Only settings supported by this camera are shown."
+        )
+        status_label.setWordWrap(True)
+        setup_form.addRow(status_label)
+        setup_scroll = QScrollArea(setup_group.parentWidget())
+        setup_scroll.setWidgetResizable(True)
+        setup_scroll.setMaximumHeight(180)
+        setup_scroll.setWidget(setup_group)
+        layout.addWidget(setup_scroll)
+
+        def apply_setting(name, value, setter):
+            try:
+                setter(value)
+                _save_camera_setting(camera_key, name, value)
+                status_label.setText("Camera settings applied.")
+            except Exception as error:
+                status_label.setText(f"Camera did not accept {name}: {error}")
+                logger.warning("Could not apply USB camera setting %s: %s", name, error)
+
+        def add_choice(label, name, options, current_value, setter):
+            if not options:
+                return None
+            combo = QComboBox()
+            for option_label, value in options:
+                combo.addItem(option_label, value)
+            saved_value = saved.get(name, current_value)
+            index = combo.findData(saved_value)
+            if index < 0:
+                try:
+                    saved_value = type(options[0][1])(saved_value)
+                except (TypeError, ValueError):
+                    saved_value = current_value
+                index = combo.findData(saved_value)
+            if index >= 0:
+                combo.setCurrentIndex(index)
+                if name in saved:
+                    apply_setting(name, combo.currentData(), setter)
+            setup_form.addRow(label, combo)
+            combo.currentIndexChanged.connect(
+                lambda _index, widget=combo, control=name, apply=setter: apply_setting(
+                    control, widget.currentData(), apply
+                )
+            )
+            return combo
+
+        focus = camera.focus()
+        supported_focus_modes = [
+            (label, mode)
+            for label, mode in (
+                ("Auto focus", QCameraFocus.AutoFocus),
+                ("Continuous focus", QCameraFocus.ContinuousFocus),
+                ("Manual focus", QCameraFocus.ManualFocus),
+            )
+            if focus.isFocusModeSupported(mode)
+        ]
+        if supported_focus_modes:
+            add_choice(
+                "Focus",
+                "focus_mode",
+                supported_focus_modes,
+                focus.focusMode(),
+                lambda value: focus.setFocusMode(int(value)),
+            )
+
+        exposure = camera.exposure()
+        automatic_exposure_mode = QCameraExposure.ExposureAuto
+        manual_exposure_mode = QCameraExposure.ExposureManual
+        supports_manual_exposure = _camera_supports_exposure_mode(
+            exposure,
+            manual_exposure_mode
+        )
+        supports_automatic_exposure = _camera_supports_exposure_mode(
+            exposure,
+            automatic_exposure_mode
+        )
+        manual_shutter_control = None
+
+        def apply_exposure_mode(value):
+            mode = int(value)
+            if mode == int(automatic_exposure_mode):
+                _apply_automatic_shutter_speed(
+                    exposure, automatic_exposure_mode
+                )
+            else:
+                exposure.setExposureMode(mode)
+            _save_camera_setting(camera_key, "exposure_mode", mode)
+            if manual_shutter_control is not None:
+                manual_shutter_control.setEnabled(
+                    mode == int(manual_exposure_mode)
+                )
+
+        exposure_modes = [
+            (label, mode)
+            for label, mode in (
+                ("Automatic", automatic_exposure_mode),
+                ("Manual", manual_exposure_mode),
+            )
+            if exposure.isExposureModeSupported(mode)
+        ]
+        exposure_mode_combo = None
+        if exposure_modes:
+            exposure_mode_combo = add_choice(
+                "Exposure mode",
+                "exposure_mode",
+                exposure_modes,
+                exposure.exposureMode(),
+                apply_exposure_mode,
+            )
+
+        iso_values = exposure.supportedIsoSensitivities()
+        numeric_iso_values = _camera_numeric_values(iso_values, integer=True)
+        if numeric_iso_values:
+            add_choice(
+                "ISO sensitivity",
+                "iso_sensitivity",
+                [(str(value), value) for value in numeric_iso_values],
+                exposure.isoSensitivity(),
+                lambda value: (
+                    exposure.setAutoIsoSensitivity(False),
+                    exposure.setManualIsoSensitivity(int(value)),
+                ),
+            )
+
+        shutter_speeds = exposure.supportedShutterSpeeds()
+        numeric_shutter_speeds = _normalize_camera_shutter_speeds(
+            shutter_speeds
+        )
+        continuous_shutter_speed = (
+            bool(shutter_speeds[1])
+            if isinstance(shutter_speeds, tuple) and len(shutter_speeds) > 1
+            else False
+        )
+        compensation = None
+        if numeric_shutter_speeds and supports_manual_exposure:
+
+            def apply_shutter_speed(value):
+                try:
+                    speed_seconds = _manual_shutter_seconds(
+                        value,
+                        numeric_shutter_speeds,
+                        continuous_shutter_speed,
+                    )
+                    _apply_manual_shutter_speed(
+                        exposure, speed_seconds, manual_exposure_mode
+                    )
+                    _save_camera_setting(
+                        camera_key, "exposure_mode", int(manual_exposure_mode)
+                    )
+                    _save_camera_setting(
+                        camera_key, "shutter_speed", speed_seconds
+                    )
+                    if exposure_mode_combo is not None:
+                        manual_index = exposure_mode_combo.findData(
+                            int(manual_exposure_mode)
+                        )
+                        if manual_index >= 0:
+                            previous_signals_blocked = (
+                                exposure_mode_combo.blockSignals(True)
+                            )
+                            exposure_mode_combo.setCurrentIndex(manual_index)
+                            exposure_mode_combo.blockSignals(
+                                previous_signals_blocked
+                            )
+                    if compensation is not None:
+                        compensation.setEnabled(False)
+                    manual_shutter_control.setValue(
+                        speed_seconds * 1_000_000
+                    )
+                    status_label.setText(
+                        "Manual shutter requested: "
+                        f"{speed_seconds * 1_000_000:g} µs. "
+                        "The camera may clamp this value."
+                    )
+                except (TypeError, ValueError, RuntimeError) as error:
+                    status_label.setText(
+                        f"Failed to set manual shutter time: {error}"
+                    )
+                    logger.warning(
+                        "Could not set USB camera manual shutter time: %s",
+                        error,
+                    )
+
+            current_shutter_speed = saved.get(
+                "shutter_speed", exposure.requestedShutterSpeed()
+            )
+            try:
+                current_shutter_speed = float(current_shutter_speed)
+            except (TypeError, ValueError):
+                current_shutter_speed = exposure.shutterSpeed()
+            if not math.isfinite(current_shutter_speed) or current_shutter_speed <= 0:
+                current_shutter_speed = exposure.shutterSpeed()
+            current_shutter_speed = _manual_shutter_seconds(
+                current_shutter_speed * 1_000_000,
+                numeric_shutter_speeds,
+                continuous_shutter_speed,
+            )
+
+            manual_shutter_control = QDoubleSpinBox()
+            manual_shutter_control.setDecimals(3)
+            manual_shutter_control.setRange(
+                numeric_shutter_speeds[0] * 1_000_000,
+                numeric_shutter_speeds[-1] * 1_000_000,
+            )
+            manual_shutter_control.setSingleStep(1.0)
+            manual_shutter_control.setValue(
+                current_shutter_speed * 1_000_000
+            )
+            manual_shutter_control.setToolTip(
+                "Enter the exposure time in microseconds. "
+                "For discrete camera speeds, the closest supported value "
+                "will be used."
+            )
+            manual_shutter_control.setEnabled(
+                exposure.exposureMode() == manual_exposure_mode
+            )
+            manual_shutter_control.editingFinished.connect(
+                lambda widget=manual_shutter_control: apply_shutter_speed(
+                    widget.value()
+                )
+            )
+            setup_form.addRow(
+                "Manual exposure time (µs)", manual_shutter_control
+            )
+            if "shutter_speed" in saved and manual_shutter_control.isEnabled():
+                apply_shutter_speed(
+                    current_shutter_speed * 1_000_000
+                )
+        elif numeric_shutter_speeds:
+            logger.warning(
+                "Hiding manual shutter-speed control because the camera does "
+                "not report manual exposure as supported"
+            )
+
+        if supports_automatic_exposure:
+            compensation = QDoubleSpinBox()
+            _configure_exposure_compensation_control(compensation)
+            compensation.setValue(float(saved.get(
+                "exposure_compensation", exposure.exposureCompensation()
+            )))
+            compensation.setEnabled(
+                exposure.exposureMode() == automatic_exposure_mode
+            )
+            if "exposure_compensation" in saved and compensation.isEnabled():
+                apply_setting(
+                    "exposure_compensation",
+                    compensation.value(),
+                    exposure.setExposureCompensation,
+                )
+            compensation.valueChanged.connect(
+                lambda value: apply_setting(
+                    "exposure_compensation",
+                    value,
+                    exposure.setExposureCompensation,
+                )
+            )
+            setup_form.addRow(
+                "Exposure compensation (EV; automatic mode only, -8 to +4)",
+                compensation,
+            )
+            setup_form.addRow(
+                QLabel(
+                    "EV compensation is available only in Automatic mode. "
+                    "In Manual mode, adjust shutter speed or ISO instead."
+                )
+            )
+        if exposure_mode_combo is not None and compensation is not None:
+            def update_compensation_mode():
+                automatic = (
+                    exposure_mode_combo.currentData()
+                    == automatic_exposure_mode
+                )
+                compensation.setEnabled(automatic)
+                if automatic:
+                    apply_setting(
+                        "exposure_compensation",
+                        compensation.value(),
+                        exposure.setExposureCompensation,
+                    )
+
+            exposure_mode_combo.currentIndexChanged.connect(
+                lambda _index: update_compensation_mode()
+            )
+
+        image_processing = camera.imageProcessing()
+        if image_processing.isAvailable():
+            processing_controls = (
+                ("Brightness", "brightness", image_processing.brightness,
+                 image_processing.setBrightness),
+                ("Contrast", "contrast", image_processing.contrast,
+                 image_processing.setContrast),
+                ("Saturation", "saturation", image_processing.saturation,
+                 image_processing.setSaturation),
+                ("Sharpness", "sharpness", image_processing.sharpeningLevel,
+                 image_processing.setSharpeningLevel),
+            )
+            for label, name, getter, setter in processing_controls:
+                widget = QDoubleSpinBox()
+                widget.setRange(-1.0, 1.0)
+                widget.setSingleStep(0.1)
+                widget.setValue(float(saved.get(name, getter())))
+                if name in saved:
+                    apply_setting(name, widget.value(), setter)
+                widget.valueChanged.connect(
+                    lambda value, control=name, apply=setter: apply_setting(
+                        control, value, apply
+                    )
+                )
+                setup_form.addRow(label, widget)
+
     def _capture_from_ai_camera(self):
         """Preview and capture a Raspberry Pi AI Camera through libcamera."""
         from PyQt5.QtWidgets import QDialog, QVBoxLayout, QPushButton, QLabel
@@ -1719,6 +2180,46 @@ class MicroplasticAnalyzerGUI(QMainWindow):
             camera.start()
             camera_started = True
 
+            camera_key = "raspberry_pi_ai_camera"
+            saved_settings = _load_camera_settings(camera_key)
+            available_controls = camera.camera_controls
+            restored_controls = {}
+            for name in ("AeEnable", "AwbEnable"):
+                if name in available_controls and name in saved_settings:
+                    restored_controls[name] = str(
+                        saved_settings[name]).lower() in ("true", "1", "yes")
+            if "AfMode" in available_controls and "AfMode" in saved_settings:
+                try:
+                    restored_controls["AfMode"] = int(saved_settings["AfMode"])
+                except (TypeError, ValueError):
+                    logger.warning("Ignoring invalid saved Raspberry Pi focus mode")
+            for name in (
+                "Brightness", "Contrast", "Saturation", "Sharpness",
+                "ExposureTime", "AnalogueGain", "LensPosition",
+            ):
+                if name in available_controls and name in saved_settings:
+                    try:
+                        minimum, maximum = available_controls[name][:2]
+                        value = max(
+                            float(minimum),
+                            min(float(maximum), float(saved_settings[name])),
+                        )
+                        if all(
+                            float(item).is_integer()
+                            for item in (minimum, maximum)
+                        ):
+                            value = int(round(value))
+                        restored_controls[name] = value
+                    except (TypeError, ValueError):
+                        logger.warning("Ignoring invalid saved Raspberry Pi setting: %s", name)
+            restore_error = None
+            if restored_controls:
+                try:
+                    camera.set_controls(restored_controls)
+                except Exception as error:
+                    restore_error = error
+                    logger.warning("Could not restore saved Raspberry Pi camera settings: %s", error)
+
             dialog = QDialog(self)
             dialog.setWindowTitle("Raspberry Pi AI Camera - Live Preview")
             dialog.setModal(True)
@@ -1731,6 +2232,121 @@ class MicroplasticAnalyzerGUI(QMainWindow):
                 "border: 2px solid #333; background-color: black;"
             )
             layout.addWidget(video_label)
+
+            setup_group = QGroupBox("Camera setup (saved automatically)")
+            setup_form = QFormLayout(setup_group)
+            setup_status = QLabel(
+                f"Some saved settings could not be restored: {restore_error}"
+                if restore_error else
+                "Only controls supported by this camera are shown."
+            )
+            setup_status.setWordWrap(True)
+            setup_form.addRow(setup_status)
+            setup_scroll = QScrollArea(dialog)
+            setup_scroll.setWidgetResizable(True)
+            setup_scroll.setMaximumHeight(180)
+            setup_scroll.setWidget(setup_group)
+
+            def apply_control(name, value):
+                try:
+                    camera.set_controls({name: value})
+                    _save_camera_setting(camera_key, name, value)
+                    setup_status.setText("Camera settings applied.")
+                except Exception as error:
+                    setup_status.setText(f"Camera did not accept {name}: {error}")
+                    logger.warning("Could not apply Raspberry Pi camera setting %s: %s", name, error)
+
+            auto_exposure_checkbox = None
+            for name, label in (("AeEnable", "Auto exposure"), ("AwbEnable", "Auto white balance")):
+                if name not in available_controls:
+                    continue
+                checkbox = QCheckBox()
+                checkbox.setChecked(
+                    restored_controls.get(
+                        name,
+                        bool(available_controls[name][2])
+                        if len(available_controls[name]) > 2 else True,
+                    )
+                )
+                checkbox.toggled.connect(
+                    lambda checked, control=name: apply_control(control, checked)
+                )
+                setup_form.addRow(label, checkbox)
+                if name == "AeEnable":
+                    auto_exposure_checkbox = checkbox
+
+            if "AfMode" in available_controls:
+                af_range = available_controls["AfMode"]
+                mode_bounds = _camera_numeric_values(
+                    af_range[:2], integer=True
+                )
+                if len(af_range) >= 2 and len(mode_bounds) == 2:
+                    af_mode = QComboBox()
+                    af_names = {0: "Manual", 1: "Auto", 2: "Continuous"}
+                    min_mode, max_mode = mode_bounds
+                    for mode in range(min_mode, max_mode + 1):
+                        af_mode.addItem(af_names.get(mode, str(mode)), mode)
+                    default_modes = _camera_numeric_values(
+                        af_range[2:3], integer=True
+                    )
+                    current_mode = restored_controls.get(
+                        "AfMode",
+                        default_modes[0] if default_modes else min_mode,
+                    )
+                    mode_index = af_mode.findData(current_mode)
+                    if mode_index >= 0:
+                        af_mode.setCurrentIndex(mode_index)
+                    af_mode.currentIndexChanged.connect(
+                        lambda _index, widget=af_mode: apply_control(
+                            "AfMode", widget.currentData()
+                        )
+                    )
+                    setup_form.addRow("Focus mode", af_mode)
+
+            numeric_controls = (
+                ("Brightness", "Brightness"),
+                ("Contrast", "Contrast"),
+                ("Saturation", "Saturation"),
+                ("Sharpness", "Sharpness"),
+                ("ExposureTime", "Exposure time (µs)"),
+                ("AnalogueGain", "Analogue gain"),
+                ("LensPosition", "Manual focus position"),
+            )
+            for name, label in numeric_controls:
+                control_range = available_controls.get(name)
+                if control_range is None or len(control_range) < 3:
+                    continue
+                minimum, maximum, default = control_range[:3]
+                if not all(isinstance(value, (int, float)) for value in (minimum, maximum, default)):
+                    continue
+                if minimum == maximum:
+                    continue
+                value = restored_controls.get(name, default)
+                if all(float(item).is_integer() for item in (minimum, maximum, default)):
+                    widget = QSpinBox()
+                    widget.setRange(int(minimum), int(maximum))
+                    widget.setValue(max(int(minimum), min(int(maximum), int(value))))
+                    widget.valueChanged.connect(
+                        lambda changed, control=name: apply_control(control, changed)
+                    )
+                else:
+                    widget = QDoubleSpinBox()
+                    widget.setDecimals(3)
+                    widget.setRange(float(minimum), float(maximum))
+                    widget.setSingleStep(max((float(maximum) - float(minimum)) / 100, 0.001))
+                    widget.setValue(max(float(minimum), min(float(maximum), float(value))))
+                    widget.valueChanged.connect(
+                        lambda changed, control=name: apply_control(control, changed)
+                    )
+                if name in ("ExposureTime", "AnalogueGain") and "AeEnable" in available_controls:
+                    if auto_exposure_checkbox is not None:
+                        widget.setEnabled(not auto_exposure_checkbox.isChecked())
+                        auto_exposure_checkbox.toggled.connect(
+                            lambda checked, target=widget: target.setEnabled(not checked)
+                        )
+                setup_form.addRow(label, widget)
+
+            layout.addWidget(setup_scroll)
 
             capture_btn = QPushButton("Capture Image")
             capture_btn.setStyleSheet(
@@ -3069,7 +3685,23 @@ class MicroplasticAnalyzerGUI(QMainWindow):
             self.results_text.append(
                 f"✓ Ground truth loaded for {images_with_gt}/{len(images_data)} images")
         else:
-            self.results_text.append(f"⚠ No ground truth files found")
+            self.results_text.append(
+                "⚠ Ground truth could not be loaded for these images."
+            )
+        ground_truth_errors = [
+            f"{image['name']}: {image['ground_truth_error']}"
+            for image in images_data
+            if image.get("ground_truth_error")
+        ]
+        if ground_truth_errors:
+            self.results_text.append(
+                "Ground-truth loading details:\n  "
+                + "\n  ".join(ground_truth_errors[:5])
+            )
+            if len(ground_truth_errors) > 5:
+                self.results_text.append(
+                    f"  ... and {len(ground_truth_errors) - 5} more"
+                )
 
         quick_results_list = []
         deep_results_list = []
@@ -4484,16 +5116,16 @@ class MicroplasticAnalyzerGUI(QMainWindow):
 
                 # Define category order and colors
                 all_categories = [
-                    'Nanoplastic (<10 μm)',
-                    'Small Microplastic (10-100 μm)',
+                    'Nanoplastic (<1 μm)',
+                    'Small Microplastic (1-100 μm)',
                     'Medium Microplastic (100-1000 μm)',
                     'Large Microplastic (1-5 mm)',
                     'Macroplastic (>5 mm)'
                 ]
 
                 category_colors = {
-                    'Nanoplastic (<10 μm)': '#E91E63',
-                    'Small Microplastic (10-100 μm)': '#2196F3',
+                    'Nanoplastic (<1 μm)': '#E91E63',
+                    'Small Microplastic (1-100 μm)': '#2196F3',
                     'Medium Microplastic (100-1000 μm)': '#4CAF50',
                     'Large Microplastic (1-5 mm)': '#FF9800',
                     'Macroplastic (>5 mm)': '#9C27B0'
@@ -4553,8 +5185,8 @@ class MicroplasticAnalyzerGUI(QMainWindow):
                         '2. Input camera parameters or reference object\n'
                         '3. Apply calibration\n\n'
                         'Size categories:\n'
-                        '  • Nanoplastic: <10 μm\n'
-                        '  • Small Microplastic: 10-100 μm\n'
+                        '  • Nanoplastic: <1 μm\n'
+                        '  • Small Microplastic: 1-100 μm\n'
                         '  • Medium Microplastic: 100-1000 μm\n'
                         '  • Large Microplastic: 1-5 mm\n'
                         '  • Macroplastic: >5 mm',
@@ -5844,20 +6476,44 @@ class MicroplasticAnalyzerGUI(QMainWindow):
             if not folder:
                 return
             from pathlib import Path
+            from src.analysis.benchmark_dataset import resolve_benchmark_image_folder
             source_kind = 'folder'
-            source_folder = Path(folder)
-            image_files = []
-            for ext in ['*.png', '*.jpg', '*.jpeg', '*.tiff', '*.bmp']:
-                image_files.extend(Path(folder).glob(ext))
-            image_files = sorted(image_files, key=lambda path: path.as_posix().lower())
+            source_folder, is_test_split = resolve_benchmark_image_folder(
+                Path(folder)
+            )
+            if source_folder is None:
+                QMessageBox.warning(
+                    self,
+                    "Multiple datasets found",
+                    "The selected folder contains more than one YOLO test "
+                    "dataset. Select the specific dataset folder or its "
+                    "images/test folder.",
+                )
+                return
+            image_files = sorted(
+                (
+                    path for path in source_folder.iterdir()
+                    if path.is_file()
+                    and path.suffix.lower() in {'.png', '.jpg', '.jpeg', '.tiff', '.bmp'}
+                ),
+                key=lambda path: path.as_posix().lower(),
+            )
             
             if not image_files:
                 QMessageBox.warning(
-                    self, "Warning", "No images found in folder")
+                    self,
+                    "Warning",
+                    "No images found in the selected folder. For a YOLO "
+                    "dataset, select its dataset root or images/test folder.",
+                )
                 return
 
             self.progress_bar.setVisible(True)
             self.progress_bar.setRange(0, len(image_files))
+            if is_test_split:
+                self.statusBar().showMessage(
+                    f"Using YOLO test split: {source_folder}"
+                )
 
             for i, img_path in enumerate(image_files):
                 self.progress_bar.setValue(i)
@@ -5875,8 +6531,16 @@ class MicroplasticAnalyzerGUI(QMainWindow):
 
                     if gt_path and gt_path.exists():
                         try:
-                            with open(gt_path, 'r') as f:
-                                content = f.read().strip()
+                            from src.analysis.benchmark_dataset import (
+                                read_ground_truth_text,
+                            )
+                            content = read_ground_truth_text(gt_path).strip()
+                            count_match = re.search(
+                                r"(?m)^(?:Total )?Particles:\s*(\d+)\s*$",
+                                content,
+                            )
+                            if count_match:
+                                ground_truth_count = int(count_match.group(1))
 
                                 # Parse ground truth file
                                 # Support two formats:
@@ -5910,15 +6574,51 @@ class MicroplasticAnalyzerGUI(QMainWindow):
                                                     'shape': shape
                                                 })
                                 else:
-                                    from src.analysis.detection_metrics import parse_benchmark_ground_truth
+                                    from src.analysis.detection_metrics import (
+                                        parse_benchmark_ground_truth,
+                                        parse_yolo_ground_truth_labels,
+                                    )
+                                    bbox_overrides = None
+                                    if re.search(
+                                        r"(?m)^Particle\s+\d+:\s*$", content
+                                    ) and not re.search(
+                                        r"(?m)^\s*Bounding Box:", content
+                                    ):
+                                        dataset_root = img_path.parent.parent.parent
+                                        split_name = img_path.parent.name
+                                        label_path = (
+                                            dataset_root / "labels" / split_name
+                                            / f"{img_path.stem}.txt"
+                                        )
+                                        if not label_path.is_file():
+                                            raise FileNotFoundError(
+                                                f"Bounding boxes are missing from "
+                                                f"{gt_path.name}, and matching "
+                                                f"YOLO labels were not found at "
+                                                f"{label_path}"
+                                            )
+                                        from src.analysis.benchmark_dataset import (
+                                            load_yolo_class_names,
+                                        )
+                                        class_names = load_yolo_class_names(dataset_root)
+                                        bbox_overrides = parse_yolo_ground_truth_labels(
+                                            label_path.read_text(encoding="utf-8-sig"),
+                                            image_size=(
+                                                image.shape[1], image.shape[0]
+                                            ),
+                                            class_names=class_names,
+                                        )
                                     ground_truth_data = parse_benchmark_ground_truth(
                                         content,
-                                        image_size=(image.shape[1], image.shape[0])
+                                        image_size=(image.shape[1], image.shape[0]),
+                                        bbox_overrides=bbox_overrides,
                                     )
+                                    ground_truth_count = len(ground_truth_data)
                                     
                         except Exception as e:
                             logger.warning(f"Warning: Could not parse ground truth from {gt_path}: {e}")
                             ground_truth_data = []
+                            ground_truth_count = 0
                             ground_truth_error = str(e)
                     elif ground_truth_count == 0:
                         ground_truth_error = 'ground-truth file was not found'
@@ -6314,8 +7014,8 @@ class MicroplasticAnalyzerGUI(QMainWindow):
         self.quick_distance_thresh.setValue(0.3)
 
         # Deep Analysis settings
-        self.deep_method.setCurrentText('advanced')
-        self.deep_min_area.setValue(5)
+        self.deep_method.setCurrentText('basic')
+        self.deep_min_area.setValue(20)
         self.deep_blur.setValue(3)
         self.deep_distance_thresh.setValue(0.3)
         self.deep_marker_size.setValue(3)
@@ -6327,8 +7027,8 @@ class MicroplasticAnalyzerGUI(QMainWindow):
             "Parameters Updated",
             "Settings optimized for fluorescent microscopy:\n\n"
             "• Quick: adaptive (faster)\n"
-            "• Deep: advanced (more accurate)\n"
-            "• Min Area: reduced to 5-10\n"
+            "• Deep: basic (precision-focused; may miss more particles)\n"
+            "• Min Area: Quick 10, Deep 20\n"
             "• Blur: reduced to 3\n"
             "• Distance threshold: 0.3\n\n"
             "These settings work best with dark backgrounds and bright particles."

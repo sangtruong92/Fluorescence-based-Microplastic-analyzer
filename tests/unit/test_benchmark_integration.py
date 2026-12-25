@@ -3,6 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import numpy as np
 
@@ -10,6 +11,7 @@ from config.settings import PreprocessingParams
 from src.analysis.benchmark_batch import build_ml_batch_payload
 from src.analysis.benchmark_snapshot import save_benchmark_snapshot, sha256_file
 from src.analysis.ml_benchmark_analyzer import MLBenchmarkAnalyzer
+from src.analysis import report_generator
 from src.analysis.report_generator import ReportGenerator
 
 
@@ -48,6 +50,26 @@ class FakeModel:
 
 
 class BenchmarkIntegrationTests(unittest.TestCase):
+    @unittest.skipUnless(report_generator.MATPLOTLIB_AVAILABLE, "Matplotlib is required")
+    def test_color_comparison_uses_light_fills_for_all_methods(self):
+        generator = ReportGenerator()
+        figures = []
+        with patch.object(
+            generator,
+            "_fig_to_base64",
+            side_effect=lambda figure: figures.append(figure) or "chart",
+        ):
+            result = generator._create_color_comparison_chart(
+                {"Blue": 2}, {"Blue": 3}, {"Blue": 4}, {"Blue": 5}
+            )
+
+        self.assertEqual(result, "chart")
+        try:
+            alphas = [bar.get_alpha() for bar in figures[0].axes[0].patches]
+            self.assertEqual(alphas, [0.75, 0.3, 0.45, 0.6])
+        finally:
+            report_generator.plt.close(figures[0])
+
     def test_ml_analyzer_captures_single_inference_lineage_and_rejection(self):
         model = FakeModel()
         analyzer = MLBenchmarkAnalyzer(model)

@@ -39,6 +39,8 @@ def get_platform_info():
 def run_gui():
     """Launch the GUI application"""
     try:
+        # On Windows, PyTorch can fail to load once Qt is loaded, so it goes first.
+        import src.ml  # noqa: F401
         from PyQt5 import QtWidgets
         from src.gui import MicroplasticAnalyzerGUI
         

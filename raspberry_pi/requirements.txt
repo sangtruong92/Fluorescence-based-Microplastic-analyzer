@@ -1,0 +1,4 @@
+# Picamera2 itself comes from Raspberry Pi OS, not pip:
+#   sudo apt install -y python3-picamera2
+fastapi>=0.110.0
+uvicorn>=0.29.0

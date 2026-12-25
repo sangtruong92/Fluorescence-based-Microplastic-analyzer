@@ -1,21 +1,25 @@
 """POST /api/calibration - pixel-to-micrometer camera calibration.
 
 Wraps src.core.calibration.CameraCalibration, the engine behind the GUI's
-Tools > Camera Calibration dialog. Deliberately stateless: there is no
-server-side "current calibration" singleton (that would leak across
-concurrent users on a shared server), so each request computes and returns
-um_per_pixel_x/y, and the caller resends it to /convert for any feature list
-it wants converted.
+Tools > Camera Calibration dialog. Computing and converting are stateless:
+each request returns um_per_pixel_x/y, and the caller resends it to /convert for
+any feature list it wants converted. /saved only remembers the values for the
+desktop app, whose browser storage is lost because its port changes each start.
 """
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException
+from typing import Any, Dict
 
+from fastapi import APIRouter, HTTPException
+from pydantic import ValidationError
+
+from api import storage
 from api.schemas import (
     CalibrationRequest,
     CalibrationResult,
     ConvertFeaturesRequest,
     ConvertFeaturesResponse,
+    SavedCalibration,
 )
 from api.serialization import json_safe
 from src.core.calibration import CameraCalibration
@@ -59,6 +63,27 @@ def compute_calibration(request: CalibrationRequest) -> CalibrationResult:
         um_per_pixel_y=calib.um_per_pixel_y,
         is_calibrated=calib.is_calibrated,
     )
+
+
+@router.get("/saved")
+def get_saved_calibration() -> Dict[str, Any]:
+    try:
+        saved = SavedCalibration.model_validate(storage.read_json(storage.CALIBRATION_FILE))
+    except ValidationError:   # nothing saved, or not usable
+        return {"calibration": None}
+    return {"calibration": saved.model_dump()}
+
+
+@router.put("/saved")
+def put_saved_calibration(calibration: SavedCalibration) -> Dict[str, Any]:
+    storage.write_json(storage.CALIBRATION_FILE, calibration.model_dump())
+    return {"calibration": calibration.model_dump()}
+
+
+@router.delete("/saved")
+def delete_saved_calibration() -> Dict[str, Any]:
+    storage.CALIBRATION_FILE.unlink(missing_ok=True)
+    return {"calibration": None}
 
 
 @router.post("/convert", response_model=ConvertFeaturesResponse)

@@ -505,8 +505,8 @@ Example Conversions:
   500 pixels = {500 * um_per_pixel:.1f} μm
 
 Size Categories:
-  <10 μm    → Nanoplastic ({10/um_per_pixel:.1f} px)
-  10-100 μm → Microplastic ({10/um_per_pixel:.1f}-{100/um_per_pixel:.1f} px)
+  <1 μm     → Nanoplastic (<{1/um_per_pixel:.1f} px)
+  1-100 μm  → Microplastic ({1/um_per_pixel:.1f}-{100/um_per_pixel:.1f} px)
   >100 μm   → Large particles (>{100/um_per_pixel:.1f} px)
 """
             self.ref_results.setText(results)

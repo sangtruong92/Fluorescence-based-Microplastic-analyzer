@@ -124,8 +124,8 @@ print(features_with_real_sizes['diameter_um'])  # → 63.1 μm
 ## Size Categories
 
 ```python
-<10 μm    → Nanoplastic
-10-100 μm → Small Microplastic (YOUR TARGET)
+<1 μm     → Nanoplastic
+1-100 μm  → Small Microplastic (YOUR TARGET: 10-100 μm)
 100-1000  → Medium Microplastic  
 1-5 mm    → Large Microplastic
 >5 mm     → Macroplastic

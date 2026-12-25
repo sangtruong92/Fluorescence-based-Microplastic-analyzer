@@ -317,39 +317,37 @@ class ReportGenerator:
         gt_counts = [gt_colors.get(color, 0) for color in all_colors]
         ml_counts = [ml_colors.get(color, 0) for color in all_colors]
         
-        # Create bars with actual fluorescent colors, using alpha to distinguish methods
+        # Keep the category hues recognizable while using lighter fills to distinguish methods.
         offset = -1.5 * width
         for i, color_name in enumerate(all_colors):
             base_color = visual_colors.get(color_name, '#808080')
-            # Ground Truth - full saturation with hatching
+            # Hatching distinguishes ground truth without relying on a fully opaque fill.
             if gt_colors:
                 ax.bar(i + offset, gt_counts[i], width,
-                      color=base_color, alpha=1.0, edgecolor='black', linewidth=2, hatch='//')
+                      color=base_color, alpha=0.75, edgecolor='black', linewidth=2, hatch='//')
             offset_val = offset + width
-            # Quick Analysis - lighter shade
+            # Increasing opacity distinguishes Quick, Deep, and ML results.
             ax.bar(i + offset_val, quick_counts[i], width, 
-                  color=base_color, alpha=0.4, edgecolor='black', linewidth=1)
+                  color=base_color, alpha=0.3, edgecolor='black', linewidth=1)
             offset_val += width
-            # Deep Analysis - medium shade
             ax.bar(i + offset_val, deep_counts[i], width,
-                  color=base_color, alpha=0.6, edgecolor='black', linewidth=1.5)
+                  color=base_color, alpha=0.45, edgecolor='black', linewidth=1.5)
             offset_val += width
-            # ML Benchmark - darker shade
             if ml_colors:
                 ax.bar(i + offset_val, ml_counts[i], width,
-                      color=base_color, alpha=0.8, edgecolor='black', linewidth=1.5)
+                      color=base_color, alpha=0.6, edgecolor='black', linewidth=1.5)
         
         # Create legend with representative colors
         from matplotlib.patches import Patch
         legend_elements = []
         if gt_colors:
-            legend_elements.append(Patch(facecolor='gray', alpha=1.0, edgecolor='black', hatch='//', label='Ground Truth'))
+            legend_elements.append(Patch(facecolor='gray', alpha=0.75, edgecolor='black', hatch='//', label='Ground Truth'))
         legend_elements.extend([
-            Patch(facecolor='gray', alpha=0.4, edgecolor='black', label='Quick Analysis'),
-            Patch(facecolor='gray', alpha=0.6, edgecolor='black', label='Deep Analysis')
+            Patch(facecolor='gray', alpha=0.3, edgecolor='black', label='Quick Analysis'),
+            Patch(facecolor='gray', alpha=0.45, edgecolor='black', label='Deep Analysis')
         ])
         if ml_colors:
-            legend_elements.append(Patch(facecolor='gray', alpha=0.8, edgecolor='black', label='ML Benchmark'))
+            legend_elements.append(Patch(facecolor='gray', alpha=0.6, edgecolor='black', label='ML Benchmark'))
         
         ax.set_xlabel('Color', fontsize=12, fontweight='bold')
         ax.set_ylabel('Count', fontsize=12, fontweight='bold')

@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from enum import Enum
-from typing import Any, Dict, List, Literal, Optional
+from typing import Annotated, Any, Dict, List, Literal, Optional
 
 from pydantic import BaseModel, Field
 
@@ -40,6 +40,14 @@ class AnalyzeResponse(BaseModel):
 class ModelInfo(BaseModel):
     name: str
     path: str
+
+
+class LoadModelRequest(BaseModel):
+    name: str = Field(..., description="One of the names from GET /api/models")
+
+
+class LoadModelResponse(BaseModel):
+    active_model: str
 
 
 class HealthResponse(BaseModel):
@@ -94,7 +102,13 @@ class ExportYoloDatasetRequest(BaseModel):
     val_images: int = Field(100, ge=0, le=5000)
     test_images: int = Field(0, ge=0, le=5000)
     params: GenerateParams = GenerateParams()
-    dataset_name: str = "microplastic"
+    dataset_name: str = Field("microplastic", pattern=r"^[\w-]+$")
+    output_dir: Optional[str] = Field(
+        None, description="Existing folder to create the dataset folder in; the app's data folder if omitted"
+    )
+
+
+PositiveNumber = Annotated[float, Field(gt=0, allow_inf_nan=False)]
 
 
 class CalibrationRequest(BaseModel):
@@ -103,22 +117,22 @@ class CalibrationRequest(BaseModel):
     method: Literal["reference", "fov", "theoretical"] = "reference"
 
     # method=reference
-    reference_size_um: Optional[float] = None
-    measured_pixels: Optional[float] = None
+    reference_size_um: Optional[PositiveNumber] = None
+    measured_pixels: Optional[PositiveNumber] = None
     axis: str = "both"
 
     # method=fov
-    fov_width_mm: Optional[float] = None
-    fov_height_mm: Optional[float] = None
-    image_width_px: Optional[int] = None
-    image_height_px: Optional[int] = None
+    fov_width_mm: Optional[PositiveNumber] = None
+    fov_height_mm: Optional[PositiveNumber] = None
+    image_width_px: Optional[int] = Field(None, gt=0)
+    image_height_px: Optional[int] = Field(None, gt=0)
 
     # method=theoretical
-    sensor_width_mm: Optional[float] = None
-    fov_degrees: Optional[float] = None
-    working_distance_mm: Optional[float] = None
-    resolution_width_px: Optional[int] = None
-    aspect_ratio: float = 16 / 9
+    sensor_width_mm: Optional[PositiveNumber] = None
+    fov_degrees: Optional[float] = Field(None, gt=0, lt=180, description="Diagonal field of view")
+    working_distance_mm: Optional[PositiveNumber] = None
+    resolution_width_px: Optional[int] = Field(None, gt=0)
+    aspect_ratio: PositiveNumber = 16 / 9
 
 
 class CalibrationResult(BaseModel):
@@ -127,14 +141,22 @@ class CalibrationResult(BaseModel):
     is_calibrated: bool
 
 
+class SavedCalibration(BaseModel):
+    """The calibration in use, with the picture size it was made for."""
+    um_per_pixel_x: PositiveNumber
+    um_per_pixel_y: PositiveNumber
+    image_width: Optional[int] = Field(None, gt=0)
+    image_height: Optional[int] = Field(None, gt=0)
+
+
 class ConvertFeaturesRequest(BaseModel):
     """Apply an already-computed calibration to a list of analyze() features.
 
     Stateless by design: the API does not keep a server-side calibration
     singleton (that would leak across concurrent users); the caller re-sends
     um_per_pixel_x/y (from POST /api/calibration) with every conversion."""
-    um_per_pixel_x: float
-    um_per_pixel_y: float
+    um_per_pixel_x: PositiveNumber
+    um_per_pixel_y: PositiveNumber
     features: List[Dict[str, Any]]
 
 
