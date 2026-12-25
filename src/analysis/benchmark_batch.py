@@ -266,7 +266,9 @@ def load_benchmark_images(dataset_dir: Path) -> List[Dict[str, Any]]:
         raise FileNotFoundError(f"no images found under {dataset_dir}")
     images_data: List[Dict[str, Any]] = []
     for img_path in image_files:
-        image_bgr = cv2.imread(str(img_path))
+        # cv2.imread cannot open folder names with accents on Windows.
+        data = np.fromfile(img_path, dtype=np.uint8)
+        image_bgr = cv2.imdecode(data, cv2.IMREAD_COLOR) if data.size else None
         if image_bgr is None:
             continue
         image = cv2.cvtColor(image_bgr, cv2.COLOR_BGR2RGB)

@@ -199,6 +199,7 @@
   .viewer.box-mode{cursor:crosshair}
   .viewer img{position:absolute;left:0;top:0;transform-origin:0 0;user-select:none;max-width:none}
   .zoom-box{position:absolute;border:1.5px dashed var(--teal);background:rgba(14,124,102,0.15);pointer-events:none}
+  .measure-line{position:absolute;height:2px;background:var(--rust);transform-origin:0 50%;pointer-events:none}
   .data-view{position:absolute;inset:0;overflow:auto;padding:58px 16px 60px;background:var(--paper)}
   .data-view table{border-collapse:collapse;background:var(--panel);font-size:11.5px;min-width:100%}
   .data-view th,.data-view td{border:1px solid var(--line);padding:6px 9px;text-align:left;white-space:nowrap}
@@ -437,6 +438,7 @@
         <div class="viewer" id="viewer" hidden>
           <img id="viewer-image" alt="" draggable="false">
           <div class="zoom-box" id="zoom-box" hidden></div>
+          <div class="measure-line" id="measure-line" hidden></div>
         </div>
         <div class="data-view" id="table-view" hidden></div>
         <div class="data-view" id="stats-view" hidden></div>
@@ -467,7 +469,7 @@
       <div class="statusline">
         <span style="display:flex;align-items:center;gap:6px"><span class="status-dot" id="status-dot"></span><span id="status-text">Ready</span></span>
         <span class="sep">·</span>
-        <span>Not calibrated — sizes in pixels</span>
+        <span id="calibration-line">Not calibrated — sizes in pixels</span>
         <span class="sep">·</span>
         <span>Python 3.x · OpenCV 4.x</span>
       </div>
@@ -524,23 +526,26 @@
       <div class="pcard">
         <div class="pcard-title"><i class="ti ti-ruler-2 lead" aria-hidden="true"></i>Calibration</div>
         <div class="pcard-body">
-          <div class="calrow"><i class="ti ti-alert-triangle" aria-hidden="true"></i> Not calibrated — displayed sizes in pixels</div>
+          <div class="calrow"><i class="ti ti-alert-triangle" id="calibration-icon" aria-hidden="true"></i> <span id="calibration-text">Not calibrated — sizes in pixels</span></div>
+          <p class="model-status" id="calibration-warning" hidden></p>
+          <button type="button" class="action-btn" id="btn-calibrate" style="margin-top:8px"><i class="ti ti-ruler-2" aria-hidden="true"></i> Calibrate camera</button>
         </div>
       </div>
 
       <div class="pcard collapsed">
         <div class="pcard-title" onclick="this.parentElement.classList.toggle('collapsed')"><i class="ti ti-sparkles lead" aria-hidden="true"></i>Synthetic Image Parameters<i class="ti ti-chevron-down chev" aria-hidden="true"></i></div>
         <div class="pcard-body">
-          <div class="param-grid">
-            <div class="param-item"><span class="param-label">Number of particles</span><input class="param-input" value="50"></div>
-            <div class="param-item"><span class="param-label">Shape type</span><select class="param-select"><option>Mixed</option><option>Fragment</option><option>Fiber</option><option>Sphere</option></select></div>
-            <div class="param-item"><span class="param-label">Color type</span><select class="param-select"><option>Fluorescent</option><option>Brightfield</option></select></div>
-            <div class="param-item param-check"><label><input type="checkbox" checked> Enable blur</label></div>
-            <div class="param-item"><span class="param-label">Background brightness</span><input class="param-input" value="0"></div>
-            <div class="param-item"><span class="param-label">Object brightness</span><input class="param-input" value="255"></div>
-            <div class="param-item"><span class="param-label">Width</span><input class="param-input" value="1280"></div>
-            <div class="param-item"><span class="param-label">Height</span><input class="param-input" value="1280"></div>
-            <div class="param-item full"><button class="action-btn full" style="margin-top:2px"><i class="ti ti-wand" aria-hidden="true"></i> Generate Synthetic Image</button></div>
+          <div class="param-grid" data-method="synthetic">
+            <label class="param-item"><span class="param-label">Number of particles</span><input class="param-input" type="number" data-param="num_particles" min="1" max="100" step="1" value="50"></label>
+            <label class="param-item"><span class="param-label">Shape type</span><select class="param-select" data-param="shape_type"><option>Mixed</option><option>Fiber/Filament only</option><option>Fragment only</option><option>Microbead/Pellet only</option><option>Irregular only</option></select></label>
+            <label class="param-item"><span class="param-label">Color type</span><select class="param-select" data-param="color_type"><option>Fluorescent</option><option>Natural</option><option>Mixed Colors</option></select></label>
+            <div class="param-item param-check"><label><input type="checkbox" data-param="enable_blur" checked> Enable blur</label></div>
+            <label class="param-item"><span class="param-label">Background brightness</span><input class="param-input" type="number" data-param="background_brightness" min="0" max="255" step="1" value="0"></label>
+            <label class="param-item"><span class="param-label">Object brightness</span><input class="param-input" type="number" data-param="particle_brightness" min="0" max="255" step="1" value="255"></label>
+            <label class="param-item"><span class="param-label">Width</span><input class="param-input" type="number" data-param="image_width" min="200" max="5000" step="1" value="1280"></label>
+            <label class="param-item"><span class="param-label">Height</span><input class="param-input" type="number" data-param="image_height" min="200" max="5000" step="1" value="1280"></label>
+            <div class="param-item full"><button type="button" class="action-btn full" id="btn-generate-custom" style="margin-top:2px"><i class="ti ti-wand" aria-hidden="true"></i> Generate Synthetic Image</button></div>
+            <div class="param-item full"><button type="button" class="action-btn" id="btn-dataset"><i class="ti ti-database-export" aria-hidden="true"></i> Export YOLO Dataset</button></div>
           </div>
         </div>
       </div>
@@ -656,13 +661,74 @@
   <label class="param-label" for="benchmark-folder">Dataset folder</label>
   <div class="row" style="margin-top:3px">
     <input class="param-input" id="benchmark-folder" placeholder="D:\Data\yolo_microplastic_dataset" spellcheck="false">
-    <button type="button" class="action-btn" id="btn-choose-folder" hidden>Choose...</button>
+    <button type="button" class="action-btn" data-choose-for="benchmark-folder" hidden>Choose...</button>
   </div>
   <p id="benchmark-status" role="status" style="margin-top:10px"></p>
   <div id="benchmark-result"></div>
   <div class="row">
     <button type="button" class="action-btn full" id="btn-start-benchmark">Start</button>
-    <button type="button" class="action-btn" id="btn-close-benchmark">Close</button>
+    <button type="button" class="action-btn" data-close>Close</button>
+  </div>
+</dialog>
+
+<dialog class="dialog" id="calibration-dialog">
+  <h2>Calibrate camera</h2>
+  <p>Tells the program how large one pixel is, so sizes are also shown in micrometers. Calibrate again whenever the magnification, the distance to the sample or the picture resolution changes.</p>
+  <label class="param-label" for="calibration-method">Method</label>
+  <select class="param-select" id="calibration-method">
+    <option value="reference">Object of known size in the picture</option>
+    <option value="fov">Known width of the visible area</option>
+    <option value="theoretical">Camera and lens data (estimate)</option>
+  </select>
+  <div class="param-grid" data-calibration="reference" style="margin-top:10px">
+    <label class="param-item"><span class="param-label">Real length (µm)</span><input class="param-input" type="number" name="reference_size_um" min="0.001" step="any" placeholder="100"></label>
+    <label class="param-item"><span class="param-label">Length in the picture (pixels)</span><input class="param-input" type="number" name="measured_pixels" min="0.1" step="any"></label>
+    <div class="param-item full"><button type="button" class="action-btn" id="btn-measure"><i class="ti ti-ruler-measure" aria-hidden="true"></i> Measure in the picture</button></div>
+  </div>
+  <div class="param-grid" data-calibration="fov" style="margin-top:10px" hidden>
+    <label class="param-item full"><span class="param-label">Width of the visible area (mm)</span><input class="param-input" type="number" name="fov_width_mm" min="0.0001" step="any"></label>
+  </div>
+  <div class="param-grid" data-calibration="theoretical" style="margin-top:10px" hidden>
+    <label class="param-item"><span class="param-label">Sensor width (mm)</span><input class="param-input" type="number" name="sensor_width_mm" min="0.1" step="any"></label>
+    <label class="param-item"><span class="param-label">Diagonal field of view (degrees)</span><input class="param-input" type="number" name="fov_degrees" min="0.1" max="179" step="any"></label>
+    <label class="param-item full"><span class="param-label">Distance to the sample (mm)</span><input class="param-input" type="number" name="working_distance_mm" min="0.1" step="any"></label>
+  </div>
+  <p id="calibration-status" role="status" style="margin-top:10px"></p>
+  <div class="row">
+    <button type="button" class="action-btn full" id="btn-apply-calibration">Apply</button>
+    <button type="button" class="action-btn" id="btn-clear-calibration">Remove calibration</button>
+    <button type="button" class="action-btn" data-close>Close</button>
+  </div>
+</dialog>
+
+<dialog class="dialog" id="dataset-dialog">
+  <h2>Export YOLO dataset</h2>
+  <p>Creates synthetic pictures with labels for training a YOLO model, using the current Synthetic Image Parameters. Each export gets its own new folder.</p>
+  <div class="param-grid" data-method="dataset" style="grid-template-columns:1fr 1fr 1fr">
+    <label class="param-item"><span class="param-label">Training images</span><input class="param-input" type="number" data-param="train_images" min="1" max="20000" value="500"></label>
+    <label class="param-item"><span class="param-label">Validation images</span><input class="param-input" type="number" data-param="val_images" min="1" max="5000" value="100"></label>
+    <label class="param-item"><span class="param-label">Test images</span><input class="param-input" type="number" data-param="test_images" min="0" max="5000" value="100"></label>
+  </div>
+  <label class="param-label" for="dataset-folder" style="display:block;margin-top:10px">Save in (leave empty for the program's data folder)</label>
+  <div class="row" style="margin-top:3px">
+    <input class="param-input" id="dataset-folder" placeholder="D:\Data" spellcheck="false">
+    <button type="button" class="action-btn" data-choose-for="dataset-folder" hidden>Choose...</button>
+  </div>
+  <p id="dataset-status" role="status" style="margin-top:10px;overflow-wrap:anywhere"></p>
+  <div class="row">
+    <button type="button" class="action-btn full" id="btn-start-dataset">Start</button>
+    <button type="button" class="action-btn" data-close>Close</button>
+  </div>
+</dialog>
+
+<dialog class="dialog" id="export-dialog">
+  <h2>Export results</h2>
+  <p>The table and the picture belong to the analysis shown now. The JSON file holds everything from the last run.</p>
+  <div class="row" style="flex-wrap:wrap">
+    <button type="button" class="action-btn" id="btn-export-csv"><i class="ti ti-table" aria-hidden="true"></i> Table (CSV)</button>
+    <button type="button" class="action-btn" id="btn-export-json"><i class="ti ti-json" aria-hidden="true"></i> All data (JSON)</button>
+    <button type="button" class="action-btn" id="btn-export-picture"><i class="ti ti-photo" aria-hidden="true"></i> Marked picture (PNG)</button>
+    <button type="button" class="action-btn" data-close>Close</button>
   </div>
 </dialog>
 
@@ -730,6 +796,8 @@
   function loadImage(url, file){
     closePreview();
     if(imageUrl) URL.revokeObjectURL(imageUrl);
+    measuring = false;
+    setBoxMode(false);
     imageLoaded = true;
     imageUrl = url;
     currentFile = file;
@@ -740,6 +808,9 @@
 
   function removeImage(){
     imageLoaded = false;
+    measuring = false;
+    setBoxMode(false);
+    updateCalibrationUI();
     currentFile = null;
     if(imageUrl) URL.revokeObjectURL(imageUrl);
     imageUrl = '';
@@ -1227,14 +1298,19 @@
     }
   }
 
-  const METHOD_LABELS = {quick:'Quick analysis', deep:'Deep analysis', ml:'ML detection'};
+  const METHOD_LABELS = {
+    quick:'Quick analysis', deep:'Deep analysis', ml:'ML detection',
+    synthetic:'Synthetic image', dataset:'YOLO dataset'
+  };
 
   function paramFields(method){
     return [...document.querySelectorAll(`[data-method="${method}"] [data-param]`)];
   }
 
-  function analysisParams(method){
+  // Values of a parameter panel; explains the first one that is not usable.
+  function panelParams(method){
     return Object.fromEntries(paramFields(method).map(field=>{
+      if(field.type === 'checkbox') return [field.dataset.param, field.checked];
       if(!field.value || !field.checkValidity()){
         const label = field.closest('.param-item').querySelector('.param-label').textContent;
         throw new Error(`${METHOD_LABELS[method]}: "${label}" ${field.validationMessage || 'needs a value'}`);
@@ -1264,20 +1340,40 @@
   }
 
   // ---------- Benchmark ----------
-  const benchmarkEl = document.getElementById('benchmark-dialog');
   const benchmarkFolderEl = document.getElementById('benchmark-folder');
   const benchmarkStatusEl = document.getElementById('benchmark-status');
   const benchmarkResultEl = document.getElementById('benchmark-result');
   const startBenchmarkEl = document.getElementById('btn-start-benchmark');
 
-  function openBenchmark(){
-    document.getElementById('btn-choose-folder').hidden = !(window.pywebview && window.pywebview.api);
-    benchmarkEl.showModal();
+  function openDialog(id){
+    const dialog = document.getElementById(id);
+    dialog.querySelectorAll('[data-choose-for]').forEach(button=>{
+      button.hidden = !(window.pywebview && window.pywebview.api);   // only the desktop window has a folder picker
+    });
+    dialog.showModal();
   }
 
-  async function chooseBenchmarkFolder(){
+  async function chooseFolder(inputId){
     const folder = await window.pywebview.api.choose_folder();
-    if(folder) benchmarkFolderEl.value = folder;
+    if(folder) document.getElementById(inputId).value = folder;
+  }
+
+  // Starts a long task on the server and waits for it.
+  async function runJob(url, body, onProgress){
+    let response = await fetch(url, {
+      method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)
+    });
+    if(!response.ok) throw new Error(await apiError(response));
+    let job = await response.json();
+    while(job.status !== 'done' && job.status !== 'error'){
+      onProgress(job);
+      await new Promise(resolve=>setTimeout(resolve, 1000));
+      response = await fetch(`${url}/${job.job_id}`);
+      if(!response.ok) throw new Error(await apiError(response));
+      job = await response.json();
+    }
+    if(job.status === 'error') throw new Error(job.error);
+    return job;
   }
 
   async function runBenchmark(){
@@ -1287,20 +1383,9 @@
     benchmarkResultEl.replaceChildren();
     const started = Date.now();
     try{
-      let response = await fetch('/api/benchmark/batch', {
-        method:'POST', headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({dataset_dir:folder, model_name:modelSelectEl.value || null})
-      });
-      if(!response.ok) throw new Error(await apiError(response));
-      let job = await response.json();
-      while(job.status !== 'done' && job.status !== 'error'){
+      const job = await runJob('/api/benchmark/batch', {dataset_dir:folder, model_name:modelSelectEl.value || null}, ()=>{
         benchmarkStatusEl.textContent = `Running... ${Math.round((Date.now() - started) / 1000)} s. This can take several minutes; you can close this window meanwhile.`;
-        await new Promise(resolve=>setTimeout(resolve, 1000));
-        response = await fetch(`/api/benchmark/batch/${job.job_id}`);
-        if(!response.ok) throw new Error(await apiError(response));
-        job = await response.json();
-      }
-      if(job.status === 'error') throw new Error(job.error);
+      });
       showBenchmark(job);
     }catch(error){
       benchmarkStatusEl.textContent = `Benchmark failed: ${error.message}`;
@@ -1322,12 +1407,162 @@
       methods.map(([label, key])=>[label, job.result[key].precision, job.result[key].recall, job.result[key].f1_score]))]), link);
   }
 
+  // ---------- YOLO dataset ----------
+  async function exportDataset(){
+    const statusEl = document.getElementById('dataset-status');
+    const startEl = document.getElementById('btn-start-dataset');
+    startEl.disabled = true;
+    try{
+      const body = {
+        ...panelParams('dataset'), params:panelParams('synthetic'),
+        output_dir:document.getElementById('dataset-folder').value.trim() || null
+      };
+      statusEl.textContent = 'Starting...';
+      const job = await runJob('/api/generate/yolo-dataset', body, ({result})=>{
+        if(result) statusEl.textContent = `Created ${result.generated} of ${result.total} pictures. You can close this window meanwhile.`;
+      });
+      statusEl.textContent = `Finished. The dataset is in ${job.result.output_dir}`;
+    }catch(error){
+      statusEl.textContent = `Export failed: ${error.message}`;
+    }finally{
+      startEl.disabled = false;
+    }
+  }
+
+  // ---------- Calibration ----------
+  const calibrationStatusEl = document.getElementById('calibration-status');
+  const calibrationMethodEl = document.getElementById('calibration-method');
+  const CALIBRATED_KEYS = ['area_um2', 'diameter_um', 'perimeter_um', 'size_category'];
+  let calibration = null;       // {um_per_pixel_x, um_per_pixel_y, image_width, image_height}
+
+  // Adds sizes in micrometers to analysis results, or takes them out again.
+  async function convertResults(analyses){
+    for(const data of Object.values(analyses)){
+      const features = data.features || [];
+      features.forEach(feature=>CALIBRATED_KEYS.forEach(key=>delete feature[key]));
+      if(!calibration || !features.length) continue;
+      const response = await fetch('/api/calibration/convert', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({
+          um_per_pixel_x:calibration.um_per_pixel_x, um_per_pixel_y:calibration.um_per_pixel_y,
+          features:features.map(({area, perimeter})=>({area, perimeter}))
+        })
+      });
+      if(!response.ok) throw new Error(await apiError(response));
+      (await response.json()).features.forEach((converted, index)=>Object.assign(features[index], converted));
+    }
+  }
+
+  function updateCalibrationUI(){
+    const {um_per_pixel_x:x, um_per_pixel_y:y, image_width:width, image_height:height} = calibration || {};
+    const factor = value=>Number(value.toPrecision(4));
+    const text = !calibration ? 'Not calibrated — sizes in pixels'
+      : factor(x) === factor(y) ? `Calibrated: 1 pixel = ${factor(x)} µm`
+      : `Calibrated: 1 pixel = ${factor(x)} µm wide, ${factor(y)} µm high`;
+    document.getElementById('calibration-text').textContent = text;
+    document.getElementById('calibration-line').textContent = text;
+    document.getElementById('calibration-icon').className = `ti ${calibration ? 'ti-circle-check' : 'ti-alert-triangle'}`;
+    document.getElementById('btn-clear-calibration').hidden = !calibration;
+    const differs = Boolean(imageLoaded && width && view.width && (width !== view.width || height !== view.height));
+    const warningEl = document.getElementById('calibration-warning');
+    warningEl.hidden = !differs;
+    warningEl.textContent = differs
+      ? `This picture is ${view.width} x ${view.height}, but the calibration was made with ${width} x ${height}. The sizes in µm may be wrong.` : '';
+  }
+
+  async function useCalibration(next){
+    calibration = next;
+    updateCalibrationUI();
+    await convertResults(results);
+    if(shownMethod) showResult(shownMethod);
+  }
+
+  async function loadCalibration(){
+    const response = await fetch('/api/calibration/saved');
+    if(response.ok) await useCalibration((await response.json()).calibration);
+  }
+
+  function showCalibrationMethod(){
+    document.querySelectorAll('[data-calibration]').forEach(panel=>{
+      panel.hidden = panel.dataset.calibration !== calibrationMethodEl.value;
+    });
+    calibrationStatusEl.textContent = '';
+  }
+
+  function openCalibration(){
+    calibrationStatusEl.textContent = '';
+    document.getElementById('btn-measure').disabled = !imageLoaded;
+    openDialog('calibration-dialog');
+  }
+
+  async function applyCalibration(){
+    const method = calibrationMethodEl.value;
+    const body = {method};
+    try{
+      for(const field of document.querySelectorAll(`[data-calibration="${method}"] input`)){
+        if(!field.value || !field.checkValidity()){
+          const label = field.closest('.param-item').querySelector('.param-label').textContent;
+          throw new Error(`"${label}" ${field.validationMessage || 'needs a value'}`);
+        }
+        body[field.name] = Number(field.value);
+      }
+      const size = imageLoaded ? {image_width:view.width, image_height:view.height} : {};
+      if(method !== 'reference' && !imageLoaded) throw new Error('Load a picture from this camera first');
+      if(method === 'fov') Object.assign(body, {
+        fov_height_mm:body.fov_width_mm * view.height / view.width, image_width_px:view.width, image_height_px:view.height
+      });
+      if(method === 'theoretical') Object.assign(body, {resolution_width_px:view.width, aspect_ratio:view.width / view.height});
+      let response = await fetch('/api/calibration', {
+        method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)
+      });
+      if(!response.ok) throw new Error(await apiError(response));
+      const {um_per_pixel_x, um_per_pixel_y} = await response.json();
+      response = await fetch('/api/calibration/saved', {
+        method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify({um_per_pixel_x, um_per_pixel_y, ...size})
+      });
+      if(!response.ok) throw new Error(await apiError(response));
+      await useCalibration((await response.json()).calibration);
+      document.getElementById('calibration-dialog').close();
+      statusTextEl.textContent = 'Calibration applied and saved';
+    }catch(error){
+      calibrationStatusEl.textContent = error.message;
+    }
+  }
+
+  async function clearCalibration(){
+    try{
+      const response = await fetch('/api/calibration/saved', {method:'DELETE'});
+      if(!response.ok) throw new Error(await apiError(response));
+      await useCalibration(null);
+      calibrationStatusEl.textContent = 'Calibration removed. Sizes are in pixels.';
+    }catch(error){
+      calibrationStatusEl.textContent = error.message;
+    }
+  }
+
+  function startMeasuring(){
+    document.getElementById('calibration-dialog').close();
+    switchTab('Original Image');
+    setBoxMode(false);
+    measuring = true;
+    viewerEl.classList.add('box-mode');
+    statusTextEl.textContent = 'Drag a line along the object of known size (Esc to cancel, wheel to zoom)';
+  }
+
+  function stopMeasuring(pixels){
+    measuring = false;
+    viewerEl.classList.remove('box-mode');
+    statusTextEl.textContent = 'Image loaded';
+    if(pixels) document.querySelector('[name="measured_pixels"]').value = pixels.toFixed(1);
+    openCalibration();
+  }
+
   async function requestAnalysis(file, method, modelName){
     const form = new FormData();
     form.append('file', file);
     form.append('method', method);
     if(method === 'ml') form.append('preprocess_method', 'advanced');
-    else for(const [name, value] of Object.entries(analysisParams(method))) form.append(name, value);
+    else for(const [name, value] of Object.entries(panelParams(method))) form.append(name, value);
     if(method === 'ml'){
       form.append('confidence_threshold', '0.25');
       if(modelName) form.append('model_name', modelName);
@@ -1349,6 +1584,7 @@
       const finished = {};
       for(const method of methods) finished[method] = await requestAnalysis(file, method, modelName);
       if(methods.includes('ml') && modelName){ activeModel = modelName; updateModelUI(); }
+      await convertResults(finished);
       if(file !== currentFile) return;   // image was changed or removed meanwhile
       Object.assign(results, finished);
       lastAnalysis = methods.length === 1 ? finished[methods[0]] : finished;
@@ -1432,7 +1668,9 @@
 
   const TABLE_COLUMNS = [
     ['ID','id'], ['Shape','shape'], ['Color','color'], ['ML class','ml_class'], ['Confidence','ml_confidence'],
-    ['Area (px²)','area'], ['Perimeter (px)','perimeter'], ['Circularity','circularity'],
+    ['Area (px²)','area'], ['Perimeter (px)','perimeter'],
+    ['Diameter (µm)','diameter_um'], ['Area (µm²)','area_um2'], ['Perimeter (µm)','perimeter_um'], ['Size category','size_category'],
+    ['Circularity','circularity'],
     ['Eccentricity','eccentricity'], ['Aspect ratio','aspect_ratio'], ['Rectangularity','rectangularity'],
     ['Solidity','solidity'], ['Centroid (x, y)','centroid'], ['Box (x, y, w, h)','bounding_box']
   ];
@@ -1468,6 +1706,8 @@
       buildTable(['Particles','Total area (px²)','Processing time (s)','Background'],
         [[data.num_detections, features.reduce((sum,feature)=>sum + (feature.area || 0), 0), data.processing_time, data.background_color]]),
       heading('Measurements'), buildTable(['Property','Mean','Median','Min','Max'], measures),
+      ...(features.some(feature=>feature.size_category)
+        ? [heading('Sizes'), buildTable(['Size category','Count','Share'], countRows('size_category'))] : []),
       heading('Shapes'), buildTable(['Shape','Count','Share'], countRows('shape')),
       heading('Colors'), buildTable(['Color','Count','Share'], countRows('color'))
     );
@@ -1504,6 +1744,8 @@
   const MAX_ZOOM = 40;
   const view = {zoom:1, centerX:0, centerY:0, width:0, height:0};
   let boxMode = false;
+  let measuring = false;        // the next drag measures a length for the calibration
+  const measureLineEl = document.getElementById('measure-line');
   let drag = null;
 
   function viewScale(){
@@ -1560,6 +1802,7 @@
   }
 
   function setBoxMode(enabled){
+    if(measuring && enabled) return;
     boxMode = enabled;
     viewerEl.classList.toggle('box-mode', enabled);
     boxZoomEl.classList.toggle('active', enabled);
@@ -1581,6 +1824,7 @@
   function endDrag(){
     drag = null;
     zoomBoxEl.hidden = true;
+    measureLineEl.hidden = true;
     viewerEl.classList.remove('panning');
   }
 
@@ -1593,6 +1837,7 @@
     view.width = width;
     view.height = height;
     applyView();
+    updateCalibrationUI();
   });
   new ResizeObserver(applyView).observe(viewerEl);
 
@@ -1600,13 +1845,20 @@
     if(event.button !== 0 || !view.width) return;
     viewerEl.setPointerCapture(event.pointerId);
     const start = viewerPoint(event);
-    drag = {start, box:boxMode, centerX:view.centerX, centerY:view.centerY};
-    if(!boxMode) viewerEl.classList.add('panning');
+    drag = {start, box:boxMode, measure:measuring, centerX:view.centerX, centerY:view.centerY};
+    if(!boxMode && !measuring) viewerEl.classList.add('panning');
   });
   viewerEl.addEventListener('pointermove', event=>{
     if(!drag) return;
     const point = viewerPoint(event);
-    if(drag.box){
+    if(drag.measure){
+      const dx = point.x - drag.start.x, dy = point.y - drag.start.y;
+      measureLineEl.hidden = false;
+      measureLineEl.style.left = `${drag.start.x}px`;
+      measureLineEl.style.top = `${drag.start.y - 1}px`;
+      measureLineEl.style.width = `${Math.hypot(dx, dy)}px`;
+      measureLineEl.style.transform = `rotate(${Math.atan2(dy, dx)}rad)`;
+    }else if(drag.box){
       zoomBoxEl.hidden = false;
       zoomBoxEl.style.left = `${Math.min(point.x, drag.start.x)}px`;
       zoomBoxEl.style.top = `${Math.min(point.y, drag.start.y)}px`;
@@ -1621,16 +1873,24 @@
   });
   viewerEl.addEventListener('pointerup', event=>{
     if(!drag) return;
-    if(drag.box) zoomToBox(drag.start, viewerPoint(event));
+    const {start, box, measure} = drag;
+    const end = viewerPoint(event);
+    if(box) zoomToBox(start, end);
     endDrag();
+    if(measure && Math.hypot(end.x - start.x, end.y - start.y) >= 3){
+      const from = toImagePoint(start), to = toImagePoint(end);
+      stopMeasuring(Math.hypot(to.x - from.x, to.y - from.y));
+    }
   });
   viewerEl.addEventListener('pointercancel', endDrag);
   viewerEl.addEventListener('wheel', event=>{
     event.preventDefault();
+    if(drag && drag.measure) return;   // the line belongs to the current zoom
     zoomBy(event.deltaY < 0 ? 1.2 : 1 / 1.2, viewerPoint(event));
   }, {passive:false});
   document.addEventListener('keydown', event=>{
-    if(event.key === 'Escape' && boxMode){ endDrag(); setBoxMode(false); }
+    if(event.key === 'Escape' && measuring){ event.preventDefault(); endDrag(); stopMeasuring(); }
+    else if(event.key === 'Escape' && boxMode){ endDrag(); setBoxMode(false); }
   });
   document.getElementById('btn-zoom-in').addEventListener('click', ()=>zoomBy(1.2));
   document.getElementById('btn-zoom-out').addEventListener('click', ()=>zoomBy(1 / 1.2));
@@ -1687,12 +1947,8 @@
 
   async function generateSynthetic(){
     statusTextEl.textContent = 'Generating synthetic image...';
-    const body = {num_particles:50, shape_type:'Mixed', color_type:'Fluorescent', enable_blur:true, blur_kernel:10,
-      enable_glow:true, glow_intensity:0.4, glow_sigma_min:2.5, glow_sigma_max:6.0,
-      background_noise_min:0.0, background_noise_max:0.02, image_width:1280, image_height:1280,
-      background_brightness:0, particle_brightness:255};
     try{
-      const response = await fetch('/api/generate', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
+      const response = await fetch('/api/generate', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(panelParams('synthetic'))});
       if(!response.ok) throw new Error(await apiError(response));
       const data = await response.json();
       const blob = await (await fetch(data.image)).blob();
@@ -1703,27 +1959,46 @@
     }
   }
 
-  function exportJson(){
-    if(!lastAnalysis){ statusTextEl.textContent = 'Run an analysis before exporting'; return; }
-    const blob = new Blob([JSON.stringify(lastAnalysis, null, 2)], {type:'application/json'});
+  function download(blob, name){
     const link = document.createElement('a');
     link.href = URL.createObjectURL(blob);
-    link.download = 'analysis_result.json';
+    link.download = name;
     link.click();
+    setTimeout(()=>URL.revokeObjectURL(link.href), 60000);
+  }
+
+  function openExport(){
+    if(!lastAnalysis){ statusTextEl.textContent = 'Run an analysis before exporting'; return; }
+    openDialog('export-dialog');
+  }
+
+  function exportJson(){
+    if(!lastAnalysis){ statusTextEl.textContent = 'Run an analysis before exporting'; return; }
+    download(new Blob([JSON.stringify({...lastAnalysis, calibration}, null, 2)], {type:'application/json'}), 'analysis_result.json');
   }
 
   function exportCsv(){
     if(!lastAnalysis){ statusTextEl.textContent = 'Run an analysis before exporting'; return; }
     const features = results[shownMethod].features || [];
-    const csv = ['id,shape,color,area,centroid_x,centroid_y',
-      ...features.map(feature=>[
-        feature.id ?? '', feature.shape ?? '', feature.color ?? '', feature.area ?? '',
-        feature.centroid ? feature.centroid[0] : '', feature.centroid ? feature.centroid[1] : ''
-      ].map(value=>`"${String(value).replaceAll('"','""')}"`).join(','))].join('\n');
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(new Blob([csv], {type:'text/csv'}));
-    link.download = 'analysis_result.csv';
-    link.click();
+    const always = ['id', 'shape', 'color', 'area', 'centroid_x', 'centroid_y'];
+    const rows = features.map(feature=>{
+      const {centroid, bounding_box:box, ...values} = feature;
+      if(centroid) [values.centroid_x, values.centroid_y] = centroid;
+      if(box) [values.box_x, values.box_y, values.box_width, values.box_height] = box;
+      return values;
+    });
+    const measured = [...TABLE_COLUMNS.map(([, key])=>key), 'box_x', 'box_y', 'box_width', 'box_height']
+      .filter(key=>!always.includes(key) && rows.some(row=>row[key] !== undefined));
+    const columns = [...always, ...measured];
+    const quote = value=>`"${String(value ?? '').replaceAll('"', '""')}"`;
+    const csv = [columns.join(','), ...rows.map(row=>columns.map(key=>quote(row[key])).join(','))].join('\n');
+    // The mark at the start makes Excel read "µ" correctly.
+    download(new Blob(['\ufeff' + csv], {type:'text/csv'}), 'analysis_result.csv');
+  }
+
+  async function exportPicture(){
+    const blob = await (await fetch(results[shownMethod].annotated_image)).blob();
+    download(blob, 'detected_particles.png');
   }
 
   // Upload Image -> opens the file picker; a chosen file marks the image loaded
@@ -1750,16 +2025,31 @@
   listUsbCameras().catch(()=>{});
   document.querySelectorAll('[data-preset]').forEach(button=>
     button.addEventListener('click', ()=>applyPreset(button.dataset.preset)));
-  document.querySelector('[title="Benchmark"]').addEventListener('click', openBenchmark);
-  document.getElementById('btn-benchmark').addEventListener('click', openBenchmark);
-  document.getElementById('btn-ml-benchmark').addEventListener('click', openBenchmark);
-  document.getElementById('btn-choose-folder').addEventListener('click', chooseBenchmarkFolder);
-  document.getElementById('btn-close-benchmark').addEventListener('click', ()=>benchmarkEl.close());
+  for(const button of [document.querySelector('[title="Benchmark"]'), ...['btn-benchmark', 'btn-ml-benchmark'].map(id=>document.getElementById(id))])
+    button.addEventListener('click', ()=>openDialog('benchmark-dialog'));
+  document.querySelectorAll('[data-choose-for]').forEach(button=>
+    button.addEventListener('click', ()=>chooseFolder(button.dataset.chooseFor)));
+  document.querySelectorAll('.dialog [data-close]').forEach(button=>
+    button.addEventListener('click', ()=>button.closest('dialog').close()));
+  document.querySelector('[title="Calibrate Camera"]').addEventListener('click', openCalibration);
+  document.getElementById('btn-calibrate').addEventListener('click', openCalibration);
+  calibrationMethodEl.addEventListener('change', showCalibrationMethod);
+  document.getElementById('btn-measure').addEventListener('click', startMeasuring);
+  document.getElementById('btn-apply-calibration').addEventListener('click', applyCalibration);
+  document.getElementById('btn-clear-calibration').addEventListener('click', clearCalibration);
+  document.querySelector('[title="Export YOLO Dataset"]').addEventListener('click', ()=>openDialog('dataset-dialog'));
+  document.getElementById('btn-dataset').addEventListener('click', ()=>openDialog('dataset-dialog'));
+  document.getElementById('btn-start-dataset').addEventListener('click', exportDataset);
+  document.querySelector('[title="Export Results"]').addEventListener('click', openExport);
+  document.getElementById('btn-export-csv').addEventListener('click', exportCsv);
+  document.getElementById('btn-export-json').addEventListener('click', exportJson);
+  document.getElementById('btn-export-picture').addEventListener('click', exportPicture);
   startBenchmarkEl.addEventListener('click', runBenchmark);
   document.getElementById('btn-connect').addEventListener('click', connectCamera);
   document.getElementById('btn-disconnect').addEventListener('click', disconnectCamera);
   saveButtonEl.addEventListener('click', saveImage);
   document.getElementById('btn-generate').addEventListener('click', generateSynthetic);
+  document.getElementById('btn-generate-custom').addEventListener('click', generateSynthetic);
 
   document.querySelector('[title="Quick Analysis"]').addEventListener('click', ()=>runAnalysis('quick'));
   document.querySelector('[title="Deep Analysis"]').addEventListener('click', ()=>runAnalysis('deep'));
@@ -1784,6 +2074,7 @@
   document.querySelectorAll('.export-btn').forEach(button=>{
     if(button.textContent.includes('Export JSON')) button.addEventListener('click', exportJson);
     if(button.textContent.includes('Export CSV')) button.addEventListener('click', exportCsv);
+    if(button.textContent.includes('Export YOLO')) button.addEventListener('click', ()=>openDialog('dataset-dialog'));
   });
 
   // Remove image -> back to empty state
@@ -1805,6 +2096,7 @@
   // Initial render
   refreshModels();
   updateUIState();
+  loadCalibration().catch(error=>{ statusTextEl.textContent = `Calibration could not be loaded: ${error.message}`; });
 </script>
 
 </body>

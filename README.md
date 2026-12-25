@@ -394,6 +394,12 @@ In the **Camera** panel, choose **USB or built-in camera** or **Raspberry Pi
 camera supports appear below it. They are saved for each camera. For a Raspberry
 Pi, first start the [camera service](raspberry_pi/README.md) on it.
 
+#### Sizes in micrometers
+
+Load a picture, click **Calibrate Camera**, choose **Measure in the picture** and
+drag a line along an object of known size. Calibrate again whenever the
+magnification or the picture resolution changes.
+
 #### Benchmark
 
 Click **Run ML Benchmark** and choose a dataset folder. For a YOLO dataset the

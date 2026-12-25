@@ -99,6 +99,8 @@ def main() -> None:
     url = f"http://{HOST}:{port}"
     wait_for_server(url, server_thread, STARTUP_TIMEOUT_SECONDS)
 
+    # Without this the window silently drops exported files instead of asking where to save.
+    webview.settings["ALLOW_DOWNLOADS"] = True
     webview.create_window(
         "Microplastic Analyzer Pro",
         url=url,

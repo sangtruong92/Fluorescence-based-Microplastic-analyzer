@@ -26,6 +26,14 @@ class YOLODatasetExporter:
     SHAPE_TO_CATEGORY = BENCHMARK_CLASS_ALIASES
     
     @staticmethod
+    def write_png(path: Path, image_bgr: np.ndarray) -> None:
+        """Save an image; cv2.imwrite cannot use folder names with accents on Windows."""
+        encoded, data = cv2.imencode('.png', image_bgr)
+        if not encoded:
+            raise ValueError(f"Could not encode {path.name}")
+        path.write_bytes(data.tobytes())
+    
+    @staticmethod
     def get_class_id(shape_name: str) -> int:
         """
         Get YOLO class ID for a shape name.
@@ -171,7 +179,7 @@ class YOLODatasetExporter:
         else:
             image_bgr = image
         
-        cv2.imwrite(str(image_path), image_bgr)
+        YOLODatasetExporter.write_png(image_path, image_bgr)
         
         # Save YOLO annotation
         annotation_filename = f"{name}.txt"
@@ -228,7 +236,7 @@ class YOLODatasetExporter:
             else:
                 image_bgr = image
             
-            cv2.imwrite(str(image_path), image_bgr)
+            YOLODatasetExporter.write_png(image_path, image_bgr)
             
             # Save YOLO annotation (for training)
             annotation_filename = f"{name}.txt"

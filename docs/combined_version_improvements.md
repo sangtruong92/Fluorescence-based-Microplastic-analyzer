@@ -45,7 +45,24 @@ There are two ways to start it, and both use the same analysis code:
   `%LOCALAPPDATA%\MicroplasticAnalyzer\benchmark_results`. Before, they were
   deleted when the program closed.
 
+### Calibration, exports and synthetic images
+
+- **Calibrate Camera** works in the new interface: measure an object of known
+  size with the mouse, enter the width of the visible area, or estimate from
+  camera and lens data. Results then also show diameter, area and perimeter in
+  micrometers. The calibration is remembered, and a warning appears when a
+  picture has a different resolution than the one used to calibrate.
+- **Export YOLO Dataset** creates training, validation and test pictures in a
+  folder you choose and shows its progress.
+- **Export Results** saves the table (CSV), all data (JSON) or the marked
+  picture. The CSV now contains every measured property.
+- The synthetic image parameters now change the generated picture.
+
 ### Corrections
+
+- Exported files are saved in the desktop window. Before, it dropped them
+  without a message.
+- Dataset export and benchmarks work in folders with accents in their names.
 
 - The ML log counters show real values instead of always 0.
 - The classic window can load YOLO models on Windows with Python 3.13. PyTorch
@@ -81,10 +98,8 @@ The camera code was tested with simulated cameras only. Please check:
 ## Suggested next steps
 
 1. Label a set of real fluorescence images and benchmark on them.
-2. Connect **Calibrate Camera** in the new interface to the calibration API, so
-   sizes can be shown in micrometers.
-3. Connect **Export YOLO Dataset**, **Export Results** and the synthetic image
-   parameters, which are still inactive in the new interface.
-4. Compare the ground truth of a single image in the interface.
-5. Include the icons and fonts in the program so they also work offline.
-6. Add a password to the Raspberry Pi service before using it on a shared network.
+2. Review the size categories. The program calls everything below 10 µm
+   "Nanoplastic", while nanoplastics are usually defined as smaller than 1 µm.
+3. Compare the ground truth of a single image in the interface.
+4. Include the icons and fonts in the program so they also work offline.
+5. Add a password to the Raspberry Pi service before using it on a shared network.
