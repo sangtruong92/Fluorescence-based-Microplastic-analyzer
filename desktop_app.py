@@ -72,6 +72,9 @@ class DesktopApi:
         chosen = webview.windows[0].create_file_dialog(webview.FileDialog.FOLDER)
         return chosen[0] if chosen else None
 
+    def exit(self) -> None:
+        webview.windows[0].destroy()
+
 
 def main() -> None:
     root = project_root()

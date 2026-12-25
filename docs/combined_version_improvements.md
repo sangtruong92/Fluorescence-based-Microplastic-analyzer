@@ -58,6 +58,12 @@ There are two ways to start it, and both use the same analysis code:
   picture. The CSV now contains every measured property.
 - The synthetic image parameters now change the generated picture.
 
+### Menus
+
+- **File**, **Tools**, **Machine Learning** and **Help** open as drop-down menus
+  with the same functions as the toolbar and side panel. Items that need a
+  picture or results are grey until there is one.
+
 ### Corrections
 
 - "Nanoplastic" now means smaller than 1 µm, the usual definition, instead of
