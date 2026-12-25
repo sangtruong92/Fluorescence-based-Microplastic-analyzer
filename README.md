@@ -88,6 +88,22 @@ for the model and benchmark findings, and the
 results. The Raspberry Pi AI Camera support and low-light image handling are
 also retained in this combined version.
 
+### Camera Setup Controls
+
+Open **Capture from Camera** and select a supported camera to see its available
+settings in the live preview. Camera settings are saved per device and reused
+the next time it is opened.
+
+- **Raspberry Pi AI Camera:** available Picamera2 controls, such as exposure,
+  brightness, gain, and focus, are shown when the camera supports them.
+- **Windows USB cameras:** available focus modes, exposure settings, and image
+  adjustments are shown when supported by the camera driver.
+
+Controls vary by camera and driver. For example, manual focus is only possible
+with a camera that has an adjustable focus mechanism; unsupported controls are
+not available to the application. USB camera setup controls currently use the
+Windows Qt Multimedia backend.
+
 ### Camera Calibration & Size Measurement
 
 Calculate real-world particle sizes from camera images:
@@ -365,6 +381,28 @@ python -m pip install -r requirements.txt
 python desktop_app.py
 ```
 
+To use your own YOLO model, open the **Machine Learning (YOLO)** panel, click
+**Import model file (.pt)** and choose the weights file. It is copied to
+`src/ml/<file name>/best.pt` (or `%LOCALAPPDATA%\MicroplasticAnalyzer\models` for
+the packaged `.exe`) and stays available after a restart. Only import files you
+trust: loading a `.pt` file can run code stored inside it.
+
+#### Cameras
+
+In the **Camera** panel, choose **USB or built-in camera** or **Raspberry Pi
+(network)** and press **Connect**. The live preview opens and the settings your
+camera supports appear below it. They are saved for each camera. For a Raspberry
+Pi, first start the [camera service](raspberry_pi/README.md) on it.
+
+#### Benchmark
+
+Click **Run ML Benchmark** and choose a dataset folder. For a YOLO dataset the
+test images are used. The result shows precision, recall and F1 score with a
+link to the full report.
+
+See [what changed in the combined version](docs/combined_version_improvements.md)
+for all improvements, test results and next steps.
+
 Build a standalone Windows executable:
 
 ```powershell
@@ -385,6 +423,20 @@ python main.py --gui
 # macOS/Linux
 python3 main.py --gui
 ```
+
+### Run the ML Benchmark on `DataSimulation`
+
+1. Start the GUI and load a YOLO model.
+2. Select **Run ML Benchmark** → **Batch Processing (Folder)** → **Load Image Folder**.
+3. Select the `DataSimulation` folder, or the dataset's `images/test` folder.
+   When a dataset root is selected, the application automatically uses its
+   `test` split when available.
+
+The `DataSimulation` test split contains 100 images and 5,000 annotated
+particles. Its detailed ground-truth text predates the bounding-box field;
+the application reads each image's matching YOLO label file to supply those
+boxes for spatial evaluation. **Single Image (Current)** runs analysis on the
+current image and does not load batch ground truth.
 
 ### Command Line Quickstart
 
@@ -435,23 +487,22 @@ python main.py --quick-analyze image.jpg --output results.json
 - ~100-200 particles per second
 
 ### 2. Deep Analysis (Advanced)
-**Best for:** High-accuracy detection, detailed classification. It offers different agorithms with: Watershed Segmentation, Adaptive Analysis
+**Best for:** Detailed classification, with selectable segmentation methods. The default `basic` method favors precision; `advanced` and `watershed` are more sensitive and may increase both recall and false positives.
 
 ```bash
 python main.py --deep-analyze image.jpg --output detailed_results.json
 ```
 
 **Features:**
-- Multi-channel RGB analysis
-- CLAHE enhancement for uneven illumination
+- Selectable Otsu, adaptive, multi-channel RGB, and watershed segmentation
 - Complete morphometric metrics
 - Shape classification (5 categories)
 - ~10-50 particles per second
 
-### 2.1 Advanced 
+### 2.1 Advanced
 -	Multi-channel RGB analysis
 -	Auto-detects background type (dark/white)
--	Best for: Complex images with varying contrast, bright backgrounds
+-	Best for: Complex images with varying contrast, bright backgrounds, and higher detection sensitivity
 
 ### 2.2 Watershed Segmentation
 **Best for:** Touching/overlapping particles
@@ -922,6 +973,9 @@ MircrosPlastic_Software/
 │   ├── data_generation/    # Synthetic image generator
 │   ├── gui/                # PyQt5 interface
 │   └── ml/                 # YOLO integration, incl. src/ml/<version>/best.pt (pre-trained weights)
+├── desktop_app.py          # Desktop interface (recommended)
+├── web/                    # Page shown by the desktop interface
+├── raspberry_pi/           # Camera service that runs on a Raspberry Pi
 ├── api/                    # FastAPI backend for frontend integration (run_api.py)
 ├── examples/               # Runnable demo scripts (not pytest tests)
 ├── docs/                   # Documentation

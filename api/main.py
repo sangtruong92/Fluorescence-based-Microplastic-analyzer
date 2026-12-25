@@ -9,6 +9,7 @@ from __future__ import annotations
 import logging
 import os
 import sys
+import tempfile
 from pathlib import Path
 from typing import List
 
@@ -22,13 +23,15 @@ logging.basicConfig(
     format="%(asctime)s %(levelname)s %(name)s: %(message)s",
 )
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
-from api.model_registry import registry
-from api.routers import analyze, benchmark, calibration, generate
-from api.schemas import HealthResponse, ModelInfo
+from api.model_registry import IMPORT_DIR, InvalidModelError, registry
+from api.routers import analyze, benchmark, calibration, camera, generate
+from api.schemas import HealthResponse, LoadModelRequest, LoadModelResponse, ModelInfo
+from api.storage import REPORTS_DIR
 
 app = FastAPI(
     title="Microplastic Analyzer API",
@@ -48,14 +51,14 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-REPORTS_DIR = Path(__file__).resolve().parent.parent / "benchmark_results"
-REPORTS_DIR.mkdir(exist_ok=True)
+REPORTS_DIR.mkdir(parents=True, exist_ok=True)
 app.mount("/reports", StaticFiles(directory=str(REPORTS_DIR)), name="reports")
 
 app.include_router(analyze.router)
 app.include_router(benchmark.router)
 app.include_router(generate.router)
 app.include_router(calibration.router)
+app.include_router(camera.router)
 
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 
@@ -70,11 +73,62 @@ def _load_default_model() -> None:
     except FileNotFoundError:
         # /api/health reports yolo_loaded=False; /api/analyze(method=ml) returns 503 until a model exists.
         pass
+    except Exception:
+        # A missing ML package or an unreadable default model must not stop the
+        # whole app: Quick/Deep still work and another model can be loaded.
+        logging.getLogger(__name__).exception("Could not preload the default YOLO model")
 
 
 @app.get("/api/models", response_model=List[ModelInfo])
 def list_models() -> List[ModelInfo]:
     return [ModelInfo(name=name, path=str(path)) for name, path in registry.available.items()]
+
+
+@app.post("/api/models/load", response_model=LoadModelResponse)
+def load_model(request: LoadModelRequest) -> LoadModelResponse:
+    if request.name not in registry.available:
+        raise HTTPException(status_code=404, detail=f"unknown model {request.name!r}")
+    try:
+        registry.load(request.name)
+    except Exception as exc:
+        logging.getLogger(__name__).exception("Could not load model %s", request.name)
+        raise HTTPException(status_code=500, detail=f"Could not load {request.name}: {exc}") from exc
+    return LoadModelResponse(active_model=request.name)
+
+
+@app.post("/api/models/import", response_model=LoadModelResponse)
+async def import_model(request: Request, filename: str) -> LoadModelResponse:
+    """Store the .pt file sent as the raw request body and make it the active model.
+
+    Loading a .pt file runs code stored in it, so other websites open in the
+    user's browser must not be able to reach this route. Requiring this content
+    type makes browsers ask for CORS permission first (a form post would not),
+    and the host check stops a foreign domain that resolves to this machine.
+    """
+    if request.url.hostname not in ("127.0.0.1", "localhost"):
+        raise HTTPException(status_code=403, detail="Models can only be imported on the computer running the app")
+    if request.headers.get("content-type") != "application/octet-stream":
+        raise HTTPException(status_code=415, detail="send the model file as application/octet-stream")
+    if not filename.lower().endswith(".pt"):
+        raise HTTPException(status_code=400, detail="Choose a YOLO model file ending in .pt")
+
+    IMPORT_DIR.mkdir(parents=True, exist_ok=True)
+    # Same folder as the final location, so storing it is a rename, not a copy.
+    with tempfile.NamedTemporaryFile(dir=IMPORT_DIR, prefix="importing_", suffix=".pt", delete=False) as upload:
+        temp_path = Path(upload.name)
+    try:
+        with temp_path.open("wb") as upload:
+            async for chunk in request.stream():
+                upload.write(chunk)
+        name = await run_in_threadpool(registry.import_model, filename, temp_path)
+    except InvalidModelError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except (ImportError, OSError) as exc:
+        logging.getLogger(__name__).exception("Could not import model %s", filename)
+        raise HTTPException(status_code=500, detail=f"Could not import {filename}: {exc}") from exc
+    finally:
+        temp_path.unlink(missing_ok=True)
+    return LoadModelResponse(active_model=name)
 
 
 @app.get("/api/health", response_model=HealthResponse)

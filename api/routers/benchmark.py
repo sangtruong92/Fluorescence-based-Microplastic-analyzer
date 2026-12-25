@@ -1,7 +1,7 @@
 """POST /api/benchmark/batch - async batch benchmark over a server-side dataset folder.
 
-Runs Quick/Deep/ML over every *.png (+ matching *_groundtruth.txt) under
-dataset_dir, the same contract as run_ml_batch_benchmark.py, but as a
+Runs Quick/Deep/ML over every image (+ matching *_groundtruth.txt) under
+dataset_dir, or its test split when it is a YOLO dataset. This is the same contract as run_ml_batch_benchmark.py, but as a
 background job with status polling instead of a blocking request (a 200
 image run takes 40-90s, too long for a single synchronous HTTP call).
 """
@@ -17,6 +17,7 @@ from api.jobs import create_job, get_job, update_job
 from api.model_registry import registry
 from api.schemas import BatchBenchmarkRequest, JobResponse, JobStatus
 from api.serialization import json_safe
+from api.storage import REPORTS_DIR
 from config.settings import PreprocessingParams
 from src.analysis import DeepAnalyzer, QuickAnalyzer, ReportGenerator
 from src.analysis.benchmark_batch import build_ml_batch_payload, load_benchmark_images, run_analyzer_over_images
@@ -27,10 +28,9 @@ router = APIRouter(prefix="/api/benchmark", tags=["benchmark"])
 # Mirrors GUI widget defaults in src/gui/main_window.py (get_analysis_params)
 QUICK_PARAMS = PreprocessingParams(method="basic", min_area=20, max_area=10000, blur=5, distance_thresh=0.5)
 DEEP_PARAMS = PreprocessingParams(
-    method="advanced", min_area=20, max_area=10000, blur=3, distance_thresh=0.4,
+    method="basic", min_area=20, max_area=10000, blur=3, distance_thresh=0.4,
     marker_size=5, brightness_threshold=0, min_blur_score=0.0, adaptive_c_value=2,
 )
-OUTPUT_DIR = Path("benchmark_results")
 
 
 def _execute_batch_benchmark(
@@ -55,9 +55,8 @@ def _execute_batch_benchmark(
             confidence_threshold=confidence_threshold,
         )
 
-        OUTPUT_DIR.mkdir(exist_ok=True)
         stamp = timestamp.strftime("%Y%m%d_%H%M%S")
-        html_path = OUTPUT_DIR / f"api_benchmark_{len(images_data)}images_{stamp}.html"
+        html_path = REPORTS_DIR / f"api_benchmark_{len(images_data)}images_{stamp}.html"
         ReportGenerator().generate_benchmark_report(payload, str(html_path))
         snapshot_path = save_benchmark_snapshot(html_path, evidence)
 

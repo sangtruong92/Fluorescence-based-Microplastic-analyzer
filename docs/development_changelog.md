@@ -2,7 +2,7 @@
 title: Development Changelog - YOLO Retrain, ML Benchmark Fixes, REST API, and Commit History
 description: Chronological summary of the source changes across the synthetic data pipeline, YOLO dataset export, ML benchmark analyzer, the FastAPI integration layer, and a review of the commits authored by NghiaNT20.
 author: Microplastic Analyzer Team
-ms.date: 2026-11-09
+ms.date: 2026-12-25
 ms.topic: reference
 keywords:
   - yolo
@@ -25,6 +25,19 @@ object-matched color/area evaluation feature, and a review of every commit
 authored by `NghiaNT20`. It cross-references the git history and the existing
 analysis in `docs/yolo_evaluation_audit_and_retrain_plan.md` and
 `docs/benchmark_compare_before_after.md`.
+
+## Combined camera and desktop version (2026-12-25)
+
+The camera, Deep Analysis and benchmark work is now joined with the desktop
+interface. See [combined_version_improvements.md](combined_version_improvements.md)
+for the changes, benchmark results, open hardware checks and next steps.
+
+## Desktop default YOLO model (2026-11-16)
+
+The desktop GUI now prefers the available v3 checkpoint at
+`src/ml/YoloV8s_v3/best.pt` when loading its bundled model at startup.
+`yolo26m_v2` and FPT Team YOLO26 remain as fallback choices if that file is
+absent. There is no `yolo26m_v3` checkpoint in the current repository.
 
 ## Combined project update (2026-11-15)
 
@@ -54,6 +67,123 @@ succeeded, and the three benchmark/export test modules reported **18 passed
 and 3 passing subtests**. Generated local datasets and benchmark output
 directories are intentionally kept out of the GitHub update; they can be
 regenerated and are not required to run the application.
+
+## Precision-focused Deep Analysis default (2026-11-15)
+
+### Why this changed
+
+The 500-image benchmark showed Quick Analysis at **0.858 precision, 0.607
+recall, and 0.711 F1**, while Deep Analysis using `advanced` preprocessing
+scored **0.797 precision, 0.666 recall, and 0.726 F1**. Both methods were
+evaluated with the same class-aware, one-to-one bounding-box matching rule at
+IoU **0.50**. Deep found more particles and had slightly better F1, but also
+produced more false positives.
+
+### Changes made
+
+* Deep Analysis now defaults to `basic` preprocessing, which is more
+  precision-focused. `adaptive`, `advanced`, and `watershed` remain available
+  in the method selector.
+* The fluorescent-microscopy preset now selects `basic` for Deep Analysis and
+  uses a minimum area of 20 pixels. Quick Analysis retains its separate
+  fluorescent preset (`adaptive`, minimum area 10).
+* The GUI tooltip and fluorescent-preset explanation now describe `advanced`
+  as more sensitive and warn that it can add false positives.
+* The README now explains that the Deep method selector includes Otsu/basic,
+  adaptive, multi-channel advanced, and watershed segmentation, and that
+  precision and recall depend on the selected method.
+
+No segmentation implementation or benchmark scoring formula was changed.
+`advanced` remains selectable when recovering more particles is preferred over
+precision.
+
+### Measured effect and validation
+
+Using the same 500 images and ground-truth boxes, Deep with `basic`
+preprocessing at minimum area 20 scored **0.862 precision, 0.609 recall, and
+0.714 F1**. Compared with `advanced`, precision improved by about **0.065**;
+recall declined by about **0.057**. The slight F1 reduction reflects the
+requested precision-versus-recall trade-off.
+
+This tuning comparison used the dataset's **training split**, so these figures
+are useful for comparing settings but are not an independent estimate of
+generalization performance. The source change was syntax-checked, all **26
+unit tests passed**, and an offscreen GUI check confirmed the Deep default is
+`basic` with minimum area 20. Restart the application to use the new default;
+previously generated HTML reports keep their original results and must be
+rerun to reflect changed settings. No new `DataSimulation` data is needed.
+
+## Camera control values from 4K/USB cameras (2026-11-16)
+
+Some cameras report optional settings such as ISO, shutter speed, or autofocus
+mode using compound values (for example, lists) instead of scalar numbers.
+The camera setup code previously converted these values directly with `int()`
+or `float()`. An unsupported value could therefore raise a `TypeError` while
+the setup panel was being created and abort opening the camera preview.
+
+The setup now accepts only finite scalar numeric values for these optional
+controls. Malformed compound values are logged and skipped, while valid
+controls remain available. If autofocus mode bounds are valid but its default
+value is compound, the UI falls back to the minimum supported mode rather than
+failing camera startup. This only affects optional controls; the camera can
+still open when a driver reports those controls in an unsupported format.
+
+Regression tests cover compound, non-finite, and valid numeric control values.
+Python compilation and the full unit suite passed (**29 tests**). Hardware
+verification remains dependent on testing with the specific 4K camera and its
+Windows driver.
+
+## Manual USB camera shutter speed (2026-11-16)
+
+The Windows USB-camera setup now has a typed **Manual exposure time (µs)**
+control instead of treating driver-reported shutter options as seconds. Some
+drivers return a pair containing a list of shutter denominators (for example,
+`8192, 4096, ... 2`) and a `continuous` flag. Those denominators are converted
+to Qt's documented seconds before the UI uses them. Typed values are converted
+from microseconds to seconds, constrained to the camera's reported range, and
+snapped to the closest reported shutter speed when the driver reports
+`continuous=False`.
+
+Selecting Manual exposure disables automatic shutter speed before applying
+the requested value; selecting Automatic explicitly restores automatic shutter
+speed. The mode selector stays synchronized when a shutter time is applied,
+and the selected mode and manual shutter time are saved for the next camera
+session. Errors applying the value are shown in the camera setup status.
+
+The installed PyQt5 binding defines `setAutoShutterSpeed()` with no arguments.
+Passing `True` or `False` caused `too many arguments` errors and could leave
+the camera using a different exposure setting than the preview/control UI
+indicated. The Automatic path now calls the no-argument method, while Manual
+mode relies on `setExposureMode(ExposureManual)` followed by
+`setManualShutterSpeed(seconds)`.
+
+Unit tests cover the driver's list-plus-flag response, denominator conversion,
+microsecond conversion, discrete snapping, and range clamping. Physical
+exposure behavior still depends on the target camera and Windows driver, so
+the 4K camera needs to be tested directly to confirm preview and captured still
+images use the same exposure.
+
+The exposure-compensation control is now shown only when Qt reports Automatic
+exposure as supported. This avoids presenting a setting to devices whose
+driver reports no supported exposure modes. On the available 4K camera, Qt
+reports no supported automatic/manual exposure mode, shutter speeds, or ISO
+values; the application therefore omits those exposure controls instead of
+sending values the driver cannot honor. Camera errors reported through Qt are
+also logged and shown in the preview status.
+
+## USB camera exposure compensation range (2026-11-16)
+
+The Windows USB-camera setup now exposes exposure compensation from **-8 EV
+to +4 EV** (in 0.25 EV steps), extending the previous -4 EV lower limit.
+Exposure compensation adjusts the camera's automatic exposure target; it is
+disabled while Manual exposure is selected, because manual mode instead
+requires changing shutter speed or ISO. Switching back to Automatic reapplies
+the selected compensation value.
+
+Qt does not expose a standard supported minimum/maximum for a camera's
+compensation range. The interface therefore permits the requested -8 EV, but a
+specific camera driver may clamp or ignore values outside its own range.
+Hardware response cannot be verified without the user's 4K camera.
 
 ## Timeline
 

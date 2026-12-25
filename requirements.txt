@@ -39,5 +39,5 @@ uvicorn[standard]>=0.29.0
 python-multipart>=0.0.9
 
 # Desktop application and Windows packaging
-pywebview>=5.1
+pywebview>=6.0
 pyinstaller>=6.0.0

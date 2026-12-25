@@ -42,6 +42,14 @@ class ModelInfo(BaseModel):
     path: str
 
 
+class LoadModelRequest(BaseModel):
+    name: str = Field(..., description="One of the names from GET /api/models")
+
+
+class LoadModelResponse(BaseModel):
+    active_model: str
+
+
 class HealthResponse(BaseModel):
     status: str
     yolo_loaded: bool

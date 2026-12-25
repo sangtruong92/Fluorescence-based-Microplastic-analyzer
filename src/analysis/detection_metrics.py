@@ -79,8 +79,9 @@ def parse_benchmark_ground_truth(
     text: str,
     *,
     image_size: Optional[Tuple[int, int]] = None,
+    bbox_overrides: Optional[Sequence[Dict[str, Any]]] = None,
 ) -> List[Dict[str, Any]]:
-    """Parse the detailed synthetic GT format and require a valid bbox."""
+    """Parse detailed GT, optionally filling missing boxes from aligned labels."""
     if not isinstance(text, str) or not text.strip():
         raise ValueError("ground-truth text is empty")
     particles: List[Dict[str, Any]] = []
@@ -102,9 +103,22 @@ def parse_benchmark_ground_truth(
             r"\(\s*([-+\d.eE]+)\s*,\s*([-+\d.eE]+)\s*,\s*([-+\d.eE]+)\s*,\s*([-+\d.eE]+)\s*\)",
             fields.get("Bounding Box", ""),
         )
-        if not bbox_match:
-            raise ValueError(f"Particle {particle_id} is missing a valid Bounding Box")
-        bbox = validate_bbox_xywh(bbox_match.groups(), image_size=image_size)
+        if bbox_match:
+            bbox = validate_bbox_xywh(bbox_match.groups(), image_size=image_size)
+        else:
+            particle_index = len(particles)
+            if bbox_overrides is None or particle_index >= len(bbox_overrides):
+                raise ValueError(f"Particle {particle_id} is missing a valid Bounding Box")
+            override = bbox_overrides[particle_index]
+            override_class = normalize_benchmark_class(override.get("class_name"))
+            if override_class != canonical_class:
+                raise ValueError(
+                    f"Particle {particle_id} class {canonical_class!r} does not match "
+                    f"its YOLO label class {override.get('class_name')!r}"
+                )
+            bbox = validate_bbox_xywh(
+                override.get("bbox_xywh"), image_size=image_size
+            )
         particle: Dict[str, Any] = {
             "id": particle_id,
             "shape": canonical_class,
@@ -122,10 +136,68 @@ def parse_benchmark_ground_truth(
         particles.append(particle)
     if not particles:
         raise ValueError("no detailed Particle blocks found")
+    if bbox_overrides is not None and len(bbox_overrides) != len(particles):
+        raise ValueError(
+            "YOLO label count does not match the detailed ground-truth particle count"
+        )
     declared = re.search(r"(?m)^Total Particles:\s*(\d+)\s*$", text)
     if declared and int(declared.group(1)) != len(particles):
         raise ValueError("declared particle count does not match parsed particles")
     return particles
+
+
+def parse_yolo_ground_truth_labels(
+    text: str,
+    *,
+    image_size: Tuple[int, int],
+    class_names: Sequence[str],
+) -> List[Dict[str, Any]]:
+    """Convert normalized YOLO label rows into validated pixel boxes."""
+    image_width, image_height = image_size
+    if image_width <= 0 or image_height <= 0:
+        raise ValueError("image dimensions must be positive")
+    if not class_names:
+        raise ValueError("dataset class names are missing")
+
+    labels: List[Dict[str, Any]] = []
+    for line_number, line in enumerate(text.splitlines(), start=1):
+        parts = line.split()
+        if not parts:
+            continue
+        if len(parts) != 5:
+            raise ValueError(f"YOLO label line {line_number} must contain five values")
+        try:
+            class_id = int(parts[0])
+            x_center, y_center, width, height = (float(value) for value in parts[1:])
+        except ValueError as exc:
+            raise ValueError(f"YOLO label line {line_number} contains invalid values") from exc
+        if class_id < 0 or class_id >= len(class_names):
+            raise ValueError(f"YOLO label line {line_number} has unknown class id {class_id}")
+        if not all(math.isfinite(value) for value in (x_center, y_center, width, height)):
+            raise ValueError(f"YOLO label line {line_number} contains non-finite coordinates")
+        if not (
+            0 <= x_center <= 1
+            and 0 <= y_center <= 1
+            and 0 < width <= 1
+            and 0 < height <= 1
+        ):
+            raise ValueError(f"YOLO label line {line_number} has coordinates outside [0, 1]")
+
+        bbox = [
+            (x_center - width / 2) * image_width,
+            (y_center - height / 2) * image_height,
+            width * image_width,
+            height * image_height,
+        ]
+        labels.append({
+            "class_name": class_names[class_id],
+            "bbox_xywh": validate_bbox_xywh(
+                bbox, image_size=(image_width, image_height)
+            ),
+        })
+    if not labels:
+        raise ValueError("YOLO label file is empty")
+    return labels
 
 
 def _class_name(item: Dict[str, Any], *, ground_truth: bool) -> str:

@@ -65,6 +65,14 @@ def run_server(app, port: int) -> None:
         raise
 
 
+class DesktopApi:
+    """Functions the page can call that a browser does not offer."""
+
+    def choose_folder(self) -> str | None:
+        chosen = webview.windows[0].create_file_dialog(webview.FileDialog.FOLDER)
+        return chosen[0] if chosen else None
+
+
 def main() -> None:
     root = project_root()
     sys.path.insert(0, str(root))
@@ -94,6 +102,7 @@ def main() -> None:
     webview.create_window(
         "Microplastic Analyzer Pro",
         url=url,
+        js_api=DesktopApi(),
         width=1360,
         height=800,
         resizable=True,

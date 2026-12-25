@@ -46,7 +46,7 @@ PARAMETER_REFERENCES_RESEARCH_GUIDE.md
 MORPHOMETRIC_PARAMETERS_REFERENCE.md
 
 # Data and Images
-# benchmark_results/
+benchmark_results/
 # results/
 runs/
 data/
@@ -116,3 +116,6 @@ skills-lock.json
 # Generated evaluation outputs (re-run anytime from evaluate_real_samples.py)
 UV_Filter_AloneFire_SV57/results/
 UV_Filter_AloneFire_SV57/results_v2/
+
+# Settings the Raspberry Pi camera service saves
+raspberry_pi/camera_settings.json

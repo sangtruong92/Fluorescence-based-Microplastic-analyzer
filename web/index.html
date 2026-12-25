@@ -6,7 +6,7 @@
 <title>Microplastic Analyzer Pro</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/tabler-icons/2.47.0/iconfont/tabler-icons.min.css"></script>
+<link href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.47.0/tabler-icons.min.css" rel="stylesheet">
 <style>
   :root{
     --paper:#F6F3EC;
@@ -41,28 +41,22 @@
       radial-gradient(circle at 12% 8%, rgba(14,124,102,0.05), transparent 40%),
       var(--paper);
     color:var(--ink);
-    min-height:100vh;
-    display:flex;
-    align-items:center;
-    justify-content:center;
-    padding:28px 16px;
+    height:100vh;
+    overflow:hidden;
   }
   .display{font-family:'Space Grotesk',sans-serif}
   .mono{font-family:'IBM Plex Mono',monospace}
   button{font-family:inherit}
 
   /* ---------- App shell ---------- */
+  /* Fills the window, so it follows resizing and Ctrl + mouse wheel zoom. */
   .app{
     width:100%;
-    max-width:1360px;
+    height:100%;
     background:var(--panel);
-    border:1px solid var(--line);
-    border-radius:var(--radius-lg);
     overflow:hidden;
-    box-shadow:var(--shadow-card);
     display:flex;
     flex-direction:column;
-    height:800px;
   }
 
   /* Menu bar */
@@ -145,15 +139,17 @@
   }
 
   /* Body grid */
-  .body{flex:1;display:grid;grid-template-columns:1fr 320px;overflow:hidden}
+  .body{flex:1;min-height:0;display:grid;grid-template:minmax(0,1fr) / minmax(0,1fr) 320px;overflow:hidden}
   .workspace{display:flex;flex-direction:column;overflow:hidden;border-right:1px solid var(--line);background:var(--paper)}
 
   .tabbar{
     height:40px;display:flex;align-items:center;
     padding:0 10px;gap:2px;background:var(--panel-2);
     border-bottom:1px solid var(--line);flex-shrink:0;
+    overflow-x:auto;scrollbar-width:none;
   }
   .tabchip{
+    white-space:nowrap;
     padding:8px 14px;font-size:12px;font-weight:600;
     border-radius:8px 8px 0 0;color:var(--muted);cursor:pointer;
     border:1px solid transparent;border-bottom:none;
@@ -163,7 +159,7 @@
   .tabchip:hover:not(.active){color:var(--ink-soft)}
 
   .canvas{
-    flex:1;display:flex;align-items:center;justify-content:center;
+    flex:1;min-height:0;display:flex;align-items:center;justify-content:center;
     position:relative;
     background-image:
       linear-gradient(rgba(27,43,40,0.035) 1px, transparent 1px),
@@ -171,7 +167,7 @@
     background-size:22px 22px;
   }
   .specimen{
-    width:220px;height:220px;border-radius:50%;
+    width:min(220px,30vh);height:min(220px,30vh);border-radius:50%;
     background: radial-gradient(circle at 38% 32%, #fff, #F2EFE6 68%, #E7E2D2 100%);
     border:1px solid var(--line-strong);
     display:flex;align-items:center;justify-content:center;
@@ -184,6 +180,8 @@
   .specimen::before{width:1px;height:100%;left:50%}
   .specimen::after{height:1px;width:100%;top:50%}
   .specimen-ring{position:absolute;inset:14px;border-radius:50%;border:1px dashed rgba(27,43,40,0.18)}
+  /* Layout rules like display:flex would otherwise override the hidden attribute. */
+  [hidden]{display:none !important}
   .empty-copy{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;z-index:1}
   .empty-copy i{font-size:26px;color:var(--teal);opacity:.75}
   .empty-copy .t1{font-size:13px;font-weight:600;color:var(--ink)}
@@ -196,14 +194,22 @@
   }
   .empty-cta:hover{background:var(--teal-deep)}
 
-  .loaded-copy{display:flex;flex-direction:column;align-items:center;gap:16px;z-index:1}
-  .specimen.loaded{
-    width:340px;height:340px;
-    background: radial-gradient(circle at 38% 32%, #fff, #EAF3EF 55%, #CFE7DC 100%);
-    border-color: var(--teal);
-  }
-  .specimen.loaded i{color:var(--teal);opacity:.85;font-size:30px}
+  .viewer{position:absolute;inset:0;overflow:hidden;cursor:grab;touch-action:none}
+  .viewer.panning{cursor:grabbing}
+  .viewer.box-mode{cursor:crosshair}
+  .viewer img{position:absolute;left:0;top:0;transform-origin:0 0;user-select:none;max-width:none}
+  .zoom-box{position:absolute;border:1.5px dashed var(--teal);background:rgba(14,124,102,0.15);pointer-events:none}
+  .data-view{position:absolute;inset:0;overflow:auto;padding:58px 16px 60px;background:var(--paper)}
+  .data-view table{border-collapse:collapse;background:var(--panel);font-size:11.5px;min-width:100%}
+  .data-view th,.data-view td{border:1px solid var(--line);padding:6px 9px;text-align:left;white-space:nowrap}
+  .data-view th{position:sticky;top:-58px;background:var(--teal-tint);color:var(--teal-deep);font-weight:600}
+  .data-view td.num{text-align:right;font-family:'IBM Plex Mono',monospace}
+  .data-view h3{font-size:12.5px;margin:18px 0 8px;color:var(--ink)}
+  .data-view h3:first-child{margin-top:0}
+  .view-note{font-size:12.5px;color:var(--muted);text-align:center;padding:0 24px}
+  .param-select.result-select{position:absolute;top:14px;left:14px;width:auto;background:var(--panel);z-index:2}
   .remove-image-btn{
+    position:absolute;bottom:18px;left:18px;
     display:flex;align-items:center;gap:6px;
     padding:7px 14px;border-radius:999px;
     border:1px solid var(--line-strong);background:var(--panel);
@@ -222,7 +228,8 @@
     width:26px;height:26px;border:none;background:transparent;
     color:var(--ink-soft);font-size:13px;cursor:pointer;border-radius:999px;
   }
-  .zoom-float button:hover{background:var(--teal-tint);color:var(--teal-deep)}
+  .zoom-float button.active{background:var(--teal);color:#fff}
+  .zoom-float button:hover:not(.active){background:var(--teal-tint);color:var(--teal-deep)}
   .zoom-float span{font-size:10.5px;color:var(--muted);padding:0 7px;font-family:'IBM Plex Mono'}
   .zoom-float .box-zoom{width:auto;padding:0 8px;font-size:10.5px;font-weight:600;gap:4px;display:flex;align-items:center}
 
@@ -230,6 +237,7 @@
     height:30px;background:var(--panel-2);border-top:1px solid var(--line);
     display:flex;align-items:center;padding:0 14px;gap:10px;
     font-size:10.5px;color:var(--muted);flex-shrink:0;font-family:'IBM Plex Mono';
+    white-space:nowrap;overflow:hidden;
   }
   .status-dot{width:6px;height:6px;border-radius:50%;background:var(--teal);box-shadow:0 0 0 3px var(--teal-tint)}
   .statusline .sep{color:var(--line-strong)}
@@ -275,7 +283,7 @@
   .shapebar .nm{font-size:10.5px;color:var(--ink-soft);width:78px;flex-shrink:0;font-weight:500}
   .shapebar .trk{flex:1;height:6px;background:var(--panel-2);border-radius:3px;overflow:hidden;border:1px solid var(--line)}
   .shapebar .fl{height:100%;border-radius:3px}
-  .shapebar .ct{font-size:10.5px;color:var(--ink);width:18px;text-align:right;font-family:'IBM Plex Mono';font-weight:600}
+  .shapebar .ct{font-size:10.5px;color:var(--ink);min-width:18px;text-align:right;font-family:'IBM Plex Mono';font-weight:600}
 
   /* Param grids (Synthetic / Quick / Deep) */
   .param-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -290,6 +298,7 @@
   .param-check input{width:13px;height:13px;accent-color:var(--teal)}
   .model-status{font-size:10.5px;color:var(--muted);font-style:italic;margin-top:6px;display:flex;align-items:center;gap:5px}
   .model-status .dot-off{width:6px;height:6px;border-radius:50%;background:var(--muted)}
+  .model-status .dot-off.on{background:var(--teal)}
 
   .results-box{
     min-height:70px;border:1px solid var(--line);background:var(--panel-2);border-radius:8px;
@@ -302,7 +311,23 @@
   }
   .export-btn:hover{border-color:var(--teal);color:var(--teal-deep)}
 
+  .live-view{position:absolute;inset:0;z-index:3;background:#0d1413;display:flex;align-items:center;justify-content:center}
+  .live-view video,.live-view img{width:100%;height:100%;object-fit:contain}
+  .live-bar{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);display:flex;gap:8px}
   .camera-connect{display:grid;gap:8px}
+  .camera-controls{display:grid;gap:7px}
+  .camera-controls .control-row{display:grid;grid-template-columns:1fr 112px;align-items:center;gap:8px}
+  .camera-controls input[type=checkbox]{justify-self:end;width:15px;height:15px;accent-color:var(--teal)}
+  .dialog{
+    margin:auto;width:min(520px,92vw);max-height:90vh;overflow:auto;padding:18px;color:var(--ink);
+    background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--radius);
+  }
+  .dialog::backdrop{background:rgba(27,43,40,.45)}
+  .dialog h2{font-size:15px;margin-bottom:6px}
+  .dialog p{font-size:12px;color:var(--ink-soft);line-height:1.5;margin-bottom:10px}
+  .dialog table{border-collapse:collapse;width:100%;font-size:12px;margin:10px 0}
+  .dialog th,.dialog td{border:1px solid var(--line);padding:6px 9px;text-align:left}
+  .dialog .row{display:flex;gap:6px;margin-top:8px}
   .camera-connect .param-input{font-family:'IBM Plex Mono';font-size:10.5px}
   .camera-row{display:flex;gap:6px}
   .camera-row .action-btn{flex:1;justify-content:center}
@@ -310,18 +335,26 @@
   .camera-state .state-dot{width:7px;height:7px;border-radius:50%;background:var(--muted)}
   .capture-meta{display:flex;justify-content:space-between;gap:8px;font-size:10.5px;color:var(--muted);font-family:'IBM Plex Mono'}
   .capture-meta strong{color:var(--ink);font-weight:500}
-  .capture-preview{max-width:100%;max-height:100%;object-fit:contain;display:none;border:1px solid var(--line-strong);box-shadow:var(--shadow-card)}
-  .loaded-copy.has-preview .specimen{display:none}
-  .loaded-copy.has-preview .capture-preview{display:block}
-  .loaded-copy.has-preview{width:100%;height:100%;padding:20px}
-  .loaded-copy.has-preview .remove-image-btn{position:absolute;bottom:18px;left:18px}
   .save-row{display:flex;gap:6px;margin-top:8px}
   .save-row .param-input{flex:1}
   .save-row .action-btn{flex:0 0 auto}
 
   @media (max-width:960px){
-    .body{grid-template-columns:1fr}
-    .sidepanel{display:none}
+    .body{grid-template-columns:minmax(0,1fr) 260px}
+  }
+  /* Small window or strong zoom: leave the space to the image. */
+  @media (max-height:620px){
+    .titlebar{height:34px}
+    .toolbar{min-height:0;padding:5px 12px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+    .toolbar-group{flex-wrap:nowrap;flex-shrink:0}
+    .tool-btn{padding:6px 8px;gap:0}
+    .tool-btn span.btn-label{display:none}
+    .tabbar{height:32px}
+    .statusline{height:22px}
+  }
+  @media (max-width:640px){
+    .body{grid-template:minmax(0,3fr) minmax(0,2fr) / minmax(0,1fr)}
+    .workspace{border-right:none;border-bottom:1px solid var(--line)}
   }
 </style>
 </head>
@@ -330,7 +363,7 @@
 <div class="app no-image">
   <!-- Menu bar -->
   <div class="menubar">
-    <span>File</span><span>Tools</span><span>Machine Learning</span><span>Help</span>
+    <span>File</span><span>Tools</span><span id="menu-ml" style="cursor:pointer">Machine Learning</span><span>Help</span>
   </div>
 
   <!-- Titlebar -->
@@ -401,21 +434,31 @@
           <button class="empty-cta" id="btn-select-image"><i class="ti ti-upload" style="font-size:12px;margin-right:6px" aria-hidden="true"></i>Select Image</button>
         </div>
 
-        <div class="loaded-copy" id="loaded-copy" hidden>
-          <div class="specimen loaded">
-            <div class="specimen-ring"></div>
-            <i class="ti ti-droplet" aria-hidden="true"></i>
-          </div>
-          <img class="capture-preview" id="capture-preview" alt="Latest captured image">
-          <button class="remove-image-btn" id="btn-remove-image" title="Remove image" aria-label="Remove image"><i class="ti ti-x" aria-hidden="true"></i> Remove image</button>
+        <div class="viewer" id="viewer" hidden>
+          <img id="viewer-image" alt="" draggable="false">
+          <div class="zoom-box" id="zoom-box" hidden></div>
         </div>
+        <div class="data-view" id="table-view" hidden></div>
+        <div class="data-view" id="stats-view" hidden></div>
+        <div class="view-note" id="view-note" hidden></div>
+        <select class="param-select result-select" id="result-select" aria-label="Analysis shown" hidden></select>
+        <button class="remove-image-btn" id="btn-remove-image" title="Remove image" aria-label="Remove image" hidden><i class="ti ti-x" aria-hidden="true"></i> Remove image</button>
 
         <div class="zoom-float" id="zoom-float" hidden>
-          <button title="Zoom Out" aria-label="Zoom Out"><i class="ti ti-minus" aria-hidden="true"></i></button>
-          <span>100%</span>
-          <button title="Zoom In" aria-label="Zoom In"><i class="ti ti-plus" aria-hidden="true"></i></button>
-          <button title="Reset Zoom" aria-label="Reset Zoom"><i class="ti ti-zoom-scan" aria-hidden="true"></i></button>
-          <button class="box-zoom" title="Box Zoom" aria-label="Box Zoom"><i class="ti ti-crop" aria-hidden="true"></i> Box Zoom</button>
+          <button id="btn-zoom-out" title="Zoom Out" aria-label="Zoom Out"><i class="ti ti-minus" aria-hidden="true"></i></button>
+          <span id="zoom-level">100%</span>
+          <button id="btn-zoom-in" title="Zoom In" aria-label="Zoom In"><i class="ti ti-plus" aria-hidden="true"></i></button>
+          <button id="btn-zoom-reset" title="Reset Zoom" aria-label="Reset Zoom"><i class="ti ti-zoom-scan" aria-hidden="true"></i></button>
+          <button class="box-zoom" id="btn-box-zoom" title="Box Zoom: drag a rectangle on the image" aria-label="Box Zoom"><i class="ti ti-crop" aria-hidden="true"></i> Box Zoom</button>
+        </div>
+
+        <div class="live-view" id="live-view" hidden>
+          <video id="live-video" autoplay playsinline muted hidden></video>
+          <img id="live-image" alt="Live camera preview" hidden>
+          <div class="live-bar">
+            <button class="tool-btn primary" id="btn-take-picture"><i class="ti ti-camera" aria-hidden="true"></i><span>Take picture</span></button>
+            <button class="tool-btn" id="btn-close-preview"><i class="ti ti-x" aria-hidden="true"></i><span>Close preview</span></button>
+          </div>
         </div>
 
         <input type="file" id="file-input" accept="image/*" hidden>
@@ -433,11 +476,20 @@
     <!-- Side panel -->
     <div class="sidepanel">
 
-      <div class="pcard">
-        <div class="pcard-title"><i class="ti ti-device-camera lead" aria-hidden="true"></i>Remote camera</div>
+      <div class="pcard" id="camera-card">
+        <div class="pcard-title"><i class="ti ti-camera lead" aria-hidden="true"></i>Camera</div>
         <div class="pcard-body camera-connect">
-          <label class="param-label" for="camera-url">Camera API endpoint</label>
-          <input class="param-input" id="camera-url" value="http://192.168.1.100:8000" spellcheck="false">
+          <select class="param-select" id="camera-source" aria-label="Camera connection">
+            <option value="usb">USB or built-in camera</option>
+            <option value="pi">Raspberry Pi (network)</option>
+          </select>
+          <div id="usb-fields">
+            <select class="param-select" id="usb-device" aria-label="USB camera"><option value="">Default camera</option></select>
+          </div>
+          <div id="pi-fields" hidden>
+            <label class="param-label" for="camera-url">Raspberry Pi address</label>
+            <input class="param-input" id="camera-url" value="http://192.168.1.100:8000" spellcheck="false">
+          </div>
           <div class="camera-row">
             <button class="action-btn full" id="btn-connect"><i class="ti ti-plug-connected" aria-hidden="true"></i> Connect</button>
             <button class="action-btn" id="btn-disconnect"><i class="ti ti-plug-off" aria-hidden="true"></i> Disconnect</button>
@@ -445,8 +497,13 @@
           <div class="camera-state"><span class="state-dot" id="camera-state-dot"></span><span id="camera-state-text">Disconnected</span></div>
           <div class="capture-meta"><span>Model</span><strong id="camera-model">—</strong></div>
           <div class="capture-meta"><span>Resolution</span><strong id="camera-resolution">—</strong></div>
+          <div id="camera-setup" hidden>
+            <span class="param-label">Camera settings (saved automatically)</span>
+            <div class="camera-controls" id="camera-controls"></div>
+            <p class="model-status" id="camera-setup-note"></p>
+          </div>
           <div class="save-row">
-            <input class="param-input" id="capture-filename" value="" placeholder="image_001.jpg" aria-label="Capture filename">
+            <input class="param-input" id="capture-filename" value="" placeholder="image_001.png" aria-label="Capture filename">
             <button class="action-btn" id="btn-save" disabled title="Save original image"><i class="ti ti-download" aria-hidden="true"></i> Save</button>
           </div>
         </div>
@@ -491,12 +548,12 @@
       <div class="pcard collapsed requires-image" hidden>
         <div class="pcard-title" onclick="this.parentElement.classList.toggle('collapsed')"><i class="ti ti-bolt lead" aria-hidden="true"></i>Quick Analysis Parameters<i class="ti ti-chevron-down chev" aria-hidden="true"></i></div>
         <div class="pcard-body">
-          <div class="param-grid">
-            <div class="param-item full"><span class="param-label">Preprocessing</span><select class="param-select"><option>basic</option></select></div>
-            <div class="param-item"><span class="param-label">Blur</span><input class="param-input" value="5"></div>
-            <div class="param-item"><span class="param-label">Distance threshold</span><input class="param-input" value="0.5"></div>
-            <div class="param-item"><span class="param-label">Min area</span><input class="param-input" value="20"></div>
-            <div class="param-item"><span class="param-label">Max area</span><input class="param-input" value="10000"></div>
+          <div class="param-grid" data-method="quick">
+            <div class="param-item full"><span class="param-label">Preprocessing</span><select class="param-select" data-param="preprocess_method" aria-label="Preprocessing"><option>basic</option><option>adaptive</option></select></div>
+            <label class="param-item"><span class="param-label">Blur</span><input class="param-input" type="number" data-param="blur" min="3" max="100" step="1" value="5"></label>
+            <label class="param-item"><span class="param-label">Distance threshold</span><input class="param-input" type="number" data-param="distance_thresh" min="0.1" max="1" step="0.1" value="0.5"></label>
+            <label class="param-item"><span class="param-label">Min area</span><input class="param-input" type="number" data-param="min_area" min="1" max="100000" step="1" value="20"></label>
+            <label class="param-item"><span class="param-label">Max area</span><input class="param-input" type="number" data-param="max_area" min="1" max="100000" step="1" value="10000"></label>
           </div>
         </div>
       </div>
@@ -504,16 +561,16 @@
       <div class="pcard collapsed requires-image" hidden>
         <div class="pcard-title" onclick="this.parentElement.classList.toggle('collapsed')"><i class="ti ti-search lead" aria-hidden="true"></i>Deep Analysis Parameters<i class="ti ti-chevron-down chev" aria-hidden="true"></i></div>
         <div class="pcard-body">
-          <div class="param-grid">
-            <div class="param-item full"><span class="param-label">Preprocessing</span><select class="param-select"><option>advanced</option></select></div>
-            <div class="param-item"><span class="param-label">Morphology kernel</span><input class="param-input" value="5"></div>
-            <div class="param-item"><span class="param-label">Blur</span><input class="param-input" value="3"></div>
-            <div class="param-item"><span class="param-label">Distance threshold</span><input class="param-input" value="0.4"></div>
-            <div class="param-item"><span class="param-label">Min area</span><input class="param-input" value="20"></div>
-            <div class="param-item"><span class="param-label">Max area</span><input class="param-input" value="10000"></div>
-            <div class="param-item"><span class="param-label">Min brightness</span><input class="param-input" value="0"></div>
-            <div class="param-item"><span class="param-label">Min sharpness</span><input class="param-input" value="0.0"></div>
-            <div class="param-item full"><span class="param-label">Adaptive C constant</span><input class="param-input" value="2"></div>
+          <div class="param-grid" data-method="deep">
+            <div class="param-item full"><span class="param-label">Preprocessing</span><select class="param-select" data-param="preprocess_method" aria-label="Preprocessing"><option>basic</option><option>adaptive</option><option>advanced</option><option>watershed</option></select></div>
+            <label class="param-item"><span class="param-label">Morphology kernel</span><input class="param-input" type="number" data-param="marker_size" min="3" max="100" step="1" value="5"></label>
+            <label class="param-item"><span class="param-label">Blur (watershed)</span><input class="param-input" type="number" data-param="blur" min="1" max="100" step="1" value="3"></label>
+            <label class="param-item"><span class="param-label">Distance threshold</span><input class="param-input" type="number" data-param="distance_thresh" min="0.1" max="1" step="0.1" value="0.4"></label>
+            <label class="param-item"><span class="param-label">Min area</span><input class="param-input" type="number" data-param="min_area" min="1" max="100000" step="1" value="20"></label>
+            <label class="param-item"><span class="param-label">Max area</span><input class="param-input" type="number" data-param="max_area" min="1" max="100000" step="1" value="10000"></label>
+            <label class="param-item"><span class="param-label">Min brightness</span><input class="param-input" type="number" data-param="brightness_threshold" min="0" max="255" step="1" value="0"></label>
+            <label class="param-item"><span class="param-label">Min sharpness</span><input class="param-input" type="number" data-param="min_blur_score" min="0" max="500" step="any" value="0"></label>
+            <label class="param-item"><span class="param-label">Adaptive C constant</span><input class="param-input" type="number" data-param="adaptive_c_value" min="1" max="20" step="1" value="2"></label>
           </div>
         </div>
       </div>
@@ -525,31 +582,31 @@
             <div class="action-btn"><i class="ti ti-bolt" aria-hidden="true"></i> Quick Analysis</div>
             <div class="action-btn"><i class="ti ti-search" aria-hidden="true"></i> Deep Analysis</div>
             <div class="action-btn full"><i class="ti ti-chart-bar" aria-hidden="true"></i> Run Both &amp; Compare</div>
-            <div class="action-btn"><i class="ti ti-report" aria-hidden="true"></i> Run Benchmark</div>
+            <button type="button" class="action-btn" id="btn-benchmark"><i class="ti ti-report" aria-hidden="true"></i> Run Benchmark</button>
           </div>
         </div>
       </div>
 
-      <div class="pcard requires-image" hidden>
+      <div class="pcard" id="ml-card">
         <div class="pcard-title"><i class="ti ti-robot lead" aria-hidden="true"></i>Machine Learning (YOLO)</div>
         <div class="pcard-body">
           <div class="action-list">
-            <div class="action-btn"><i class="ti ti-folder-open" aria-hidden="true"></i> Load YOLO model</div>
-            <div class="action-btn disabled"><i class="ti ti-scan" aria-hidden="true"></i> Run ML Detection</div>
-            <div class="action-btn disabled"><i class="ti ti-report-analytics" aria-hidden="true"></i> Run ML Benchmark</div>
+            <button type="button" class="action-btn" id="btn-import-model"><i class="ti ti-file-import" aria-hidden="true"></i> Import model file (.pt)</button>
+            <input type="file" id="model-file-input" accept=".pt" hidden>
+            <select class="param-select" id="model-select" aria-label="YOLO model" disabled><option value="">No models found</option></select>
+            <button type="button" class="action-btn disabled" id="btn-load-model" disabled><i class="ti ti-folder-open" aria-hidden="true"></i> Load YOLO model</button>
+            <button type="button" class="action-btn disabled" id="btn-run-ml" disabled><i class="ti ti-scan" aria-hidden="true"></i> Run ML Detection</button>
+            <button type="button" class="action-btn" id="btn-ml-benchmark"><i class="ti ti-report-analytics" aria-hidden="true"></i> Run ML Benchmark</button>
           </div>
-          <div class="model-status"><span class="dot-off"></span> Model not loaded</div>
+          <div class="model-status"><span class="dot-off" id="model-status-dot"></span><span id="model-status-text">Model not loaded</span></div>
         </div>
       </div>
 
       <div class="pcard requires-image" hidden>
         <div class="pcard-title"><i class="ti ti-shape lead" aria-hidden="true"></i>Shape distribution</div>
         <div class="pcard-body">
-          <div class="shapebar"><span class="nm">Fragment</span><div class="trk"><div class="fl" style="width:58%;background:var(--slide-a)"></div></div><span class="ct">29</span></div>
-          <div class="shapebar"><span class="nm">Fiber</span><div class="trk"><div class="fl" style="width:24%;background:var(--slide-b)"></div></div><span class="ct">12</span></div>
-          <div class="shapebar"><span class="nm">Microbead</span><div class="trk"><div class="fl" style="width:12%;background:var(--slide-c)"></div></div><span class="ct">6</span></div>
-          <div class="shapebar"><span class="nm">Unknown</span><div class="trk"><div class="fl" style="width:6%;background:var(--slide-d)"></div></div><span class="ct">3</span></div>
-          <p style="font-size:10px;color:var(--muted);margin-top:6px;font-style:italic">Sample data — run analysis to update</p>
+          <div id="shape-bars"></div>
+          <p id="shape-note" style="font-size:10px;color:var(--muted);font-style:italic">Run an analysis to see shapes</p>
         </div>
       </div>
 
@@ -569,8 +626,8 @@
         <div class="pcard-title"><i class="ti ti-adjustments lead" aria-hidden="true"></i>Quick settings</div>
         <div class="pcard-body">
           <div class="action-list">
-            <div class="action-btn"><i class="ti ti-bulb" aria-hidden="true"></i> Fluorescent microscopy</div>
-            <div class="action-btn"><i class="ti ti-sun" aria-hidden="true"></i> Brightfield microscopy</div>
+            <button type="button" class="action-btn" data-preset="fluorescent"><i class="ti ti-bulb" aria-hidden="true"></i> Fluorescent microscopy</button>
+            <button type="button" class="action-btn" data-preset="brightfield"><i class="ti ti-sun" aria-hidden="true"></i> Brightfield microscopy</button>
           </div>
         </div>
       </div>
@@ -593,82 +650,59 @@
   </div>
 </div>
 
+<dialog class="dialog" id="benchmark-dialog">
+  <h2>Benchmark on a dataset</h2>
+  <p>Compares Quick, Deep and ML detection with the known particles in a folder of images. For a YOLO dataset, choose its main folder; the test images are used when it has them.</p>
+  <label class="param-label" for="benchmark-folder">Dataset folder</label>
+  <div class="row" style="margin-top:3px">
+    <input class="param-input" id="benchmark-folder" placeholder="D:\Data\yolo_microplastic_dataset" spellcheck="false">
+    <button type="button" class="action-btn" id="btn-choose-folder" hidden>Choose...</button>
+  </div>
+  <p id="benchmark-status" role="status" style="margin-top:10px"></p>
+  <div id="benchmark-result"></div>
+  <div class="row">
+    <button type="button" class="action-btn full" id="btn-start-benchmark">Start</button>
+    <button type="button" class="action-btn" id="btn-close-benchmark">Close</button>
+  </div>
+</dialog>
+
 <script>
   // ---------- Tab switching ----------
   document.querySelectorAll('.tabchip').forEach(tab=>{
-    tab.addEventListener('click', ()=>{
-      document.querySelectorAll('.tabchip').forEach(t=>t.classList.remove('active'));
-      tab.classList.add('active');
-    });
+    tab.addEventListener('click', ()=>switchTab(tab.textContent.trim()));
   });
 
   // ---------- Application state ----------
   let imageLoaded = false;
   let imageUrl = '';
   let currentFile = null;
-  let lastAnalysis = null;
-  let cameraUrl = '';
+  let lastAnalysis = null;      // what Export JSON writes
+  let results = {};             // finished analyses of the current image, by method
+  let shownMethod = '';         // which of them the tabs and side panel show
+  let currentTab = 'Original Image';
+  let analysisBusy = false;
   let cameraConnected = false;
-  let statusTimer = null;
 
   const appEl        = document.querySelector('.app');
   const emptyCopyEl  = document.getElementById('empty-copy');
-  const loadedCopyEl = document.getElementById('loaded-copy');
   const zoomFloatEl  = document.getElementById('zoom-float');
   const fileInputEl  = document.getElementById('file-input');
   const statusDotEl  = document.getElementById('status-dot');
   const statusTextEl = document.getElementById('status-text');
-  const previewEl = document.getElementById('capture-preview');
-  const cameraUrlEl = document.getElementById('camera-url');
+  const viewerEl = document.getElementById('viewer');
+  const viewerImageEl = document.getElementById('viewer-image');
+  const zoomBoxEl = document.getElementById('zoom-box');
+  const boxZoomEl = document.getElementById('btn-box-zoom');
+  const tableViewEl = document.getElementById('table-view');
+  const statsViewEl = document.getElementById('stats-view');
+  const viewNoteEl = document.getElementById('view-note');
+  const resultSelectEl = document.getElementById('result-select');
   const cameraDotEl = document.getElementById('camera-state-dot');
   const cameraStateEl = document.getElementById('camera-state-text');
   const cameraModelEl = document.getElementById('camera-model');
   const cameraResolutionEl = document.getElementById('camera-resolution');
   const filenameEl = document.getElementById('capture-filename');
   const saveButtonEl = document.getElementById('btn-save');
-
-  function setCameraState(text, color, connected){
-    cameraStateEl.textContent = text;
-    cameraDotEl.style.background = color;
-    cameraConnected = connected;
-    document.getElementById('btn-capture').disabled = !connected;
-  }
-
-  function apiUrl(path){
-    return `${cameraUrl.replace(/\/$/, '')}${path}`;
-  }
-
-  async function refreshStatus(){
-    if(!cameraUrl) return;
-    try{
-      const response = await fetch(apiUrl('/api/status'), {signal: AbortSignal.timeout(5000)});
-      if(!response.ok) throw new Error('Status request failed');
-      const data = await response.json();
-      cameraModelEl.textContent = data.camera_model || '—';
-      const size = data.resolution || {};
-      cameraResolutionEl.textContent = size.width && size.height ? `${size.width} x ${size.height}` : '—';
-      setCameraState(data.ready ? 'Connected · Ready' : 'Connected · Camera unavailable', data.ready ? 'var(--teal)' : 'var(--amber)', Boolean(data.ready));
-    }catch(error){
-      setCameraState('Connection lost', 'var(--rust)', false);
-    }
-  }
-
-  async function connectCamera(){
-    cameraUrl = cameraUrlEl.value.trim().replace(/\/$/, '');
-    if(!cameraUrl){ setCameraState('Enter a camera endpoint', 'var(--rust)', false); return; }
-    setCameraState('Connecting...', 'var(--amber)', false);
-    await refreshStatus();
-    clearInterval(statusTimer);
-    statusTimer = setInterval(refreshStatus, 10000);
-  }
-
-  function disconnectCamera(){
-    clearInterval(statusTimer);
-    cameraUrl = '';
-    setCameraState('Disconnected', 'var(--muted)', false);
-    cameraModelEl.textContent = '—';
-    cameraResolutionEl.textContent = '—';
-  }
 
   // Central function: every part of the UI reads from `imageLoaded`.
   function updateUIState(){
@@ -679,8 +713,8 @@
 
     // Canvas
     emptyCopyEl.hidden  = imageLoaded;
-    loadedCopyEl.hidden = !imageLoaded;
-    zoomFloatEl.hidden  = !imageLoaded;
+    renderView();
+    updateModelUI();
 
     // Side panel: every card flagged .requires-image
     document.querySelectorAll('.sidepanel .requires-image').forEach(card=>{
@@ -693,66 +727,36 @@
     saveButtonEl.disabled = !imageLoaded;
   }
 
-  function loadImage(url, file=null){
+  function loadImage(url, file){
+    closePreview();
+    if(imageUrl) URL.revokeObjectURL(imageUrl);
     imageLoaded = true;
-    if(url){
-      imageUrl = url;
-      previewEl.src = url;
-      loadedCopyEl.classList.add('has-preview');
-    }
-    if(file) currentFile = file;
+    imageUrl = url;
+    currentFile = file;
+    clearResults();
+    switchTab('Original Image');
     updateUIState();
   }
 
   function removeImage(){
     imageLoaded = false;
     currentFile = null;
-    lastAnalysis = null;
     if(imageUrl) URL.revokeObjectURL(imageUrl);
     imageUrl = '';
-    previewEl.removeAttribute('src');
-    loadedCopyEl.classList.remove('has-preview');
+    clearResults();
+    switchTab('Original Image');
     updateUIState();
-  }
-
-  async function captureFromCamera(){
-    if(!cameraConnected || !cameraUrl) return;
-    const button = document.getElementById('btn-capture');
-    button.disabled = true;
-    statusTextEl.textContent = 'Capturing...';
-    try{
-      const response = await fetch(apiUrl('/api/capture'), {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({filename: filenameEl.value.trim() || undefined}),
-        signal: AbortSignal.timeout(35000)
-      });
-      if(!response.ok){
-        const error = await response.json().catch(()=>({error: 'Capture failed'}));
-        throw new Error(error.error || 'Capture failed');
-      }
-      const blob = await response.blob();
-      const file = new File([blob], filenameEl.value.trim() || 'capture.jpg', {type: blob.type || 'image/jpeg'});
-      loadImage(URL.createObjectURL(blob), file);
-      const width = response.headers.get('X-Capture-Width');
-      const height = response.headers.get('X-Capture-Height');
-      if(width && height) cameraResolutionEl.textContent = `${width} x ${height}`;
-      statusTextEl.textContent = `Captured ${Math.round(blob.size / 1024)} KB`;
-    }catch(error){
-      statusTextEl.textContent = error.name === 'TimeoutError' ? 'Request timeout' : error.message;
-      setCameraState(error.name === 'TimeoutError' ? 'Request timeout' : 'Connection lost', 'var(--rust)', false);
-    }finally{
-      button.disabled = !cameraConnected;
-      updateUIState();
-    }
   }
 
   async function saveImage(){
     if(!imageUrl) return;
-    const filename = filenameEl.value.trim() || `IMG_${new Date().toISOString().replace(/[-:TZ.]/g, '').slice(0, 14)}.jpg`;
+    const type = currentFile.type || 'image/png';
+    const extension = type === 'image/jpeg' ? '.jpg' : `.${type.split('/')[1]}`;
+    const typed = filenameEl.value.trim().replace(/\.[^.]*$/, '');
+    const filename = (typed || `IMG_${new Date().toISOString().replace(/[-:TZ.]/g, '').slice(0, 14)}`) + extension;
     try{
       if(window.showSaveFilePicker){
-        const handle = await window.showSaveFilePicker({suggestedName: filename, types: [{description: 'JPEG image', accept: {'image/jpeg': ['.jpg']}}]});
+        const handle = await window.showSaveFilePicker({suggestedName: filename, types: [{description: 'Image', accept: {[type]: [extension]}}]});
         const writable = await handle.createWritable();
         await writable.write(await fetch(imageUrl).then(response => response.blob()));
         await writable.close();
@@ -768,69 +772,877 @@
     }
   }
 
+  // ---------- Camera ----------
+  // A source offers the same functions for a USB camera and a Raspberry Pi:
+  // showPreview, hidePreview, takePicture, setControl and close.
+  const cameraSourceEl = document.getElementById('camera-source');
+  const usbDeviceEl = document.getElementById('usb-device');
+  const liveViewEl = document.getElementById('live-view');
+  const liveVideoEl = document.getElementById('live-video');
+  const liveImageEl = document.getElementById('live-image');
+  const setupEl = document.getElementById('camera-setup');
+  const setupNoteEl = document.getElementById('camera-setup-note');
+  let camera = null;
+  let cameraAttempt = 0;        // tells an outdated connection attempt to stop
+
+  function setCameraState(text, color, connected){
+    cameraStateEl.textContent = text;
+    cameraDotEl.style.background = color;
+    cameraConnected = connected;
+  }
+
+  function cameraMessage(error){
+    return {
+      NotAllowedError: 'Camera access was not allowed',
+      NotFoundError: 'No camera found',
+      NotReadableError: 'The camera is in use by another program',
+      OverconstrainedError: 'The camera does not accept this value',
+      TimeoutError: 'The camera did not answer in time',
+      TypeError: 'Could not reach the camera'
+    }[error.name] || error.message;
+  }
+
+  const between = (value, low, high)=>Math.min(Math.max(value, low), high);
+
+  // [name, label, factor from the browser's unit to the shown unit, requirement]
+  const USB_NUMBERS = [
+    ['exposureTime', 'Exposure time (µs)', 100, {name:'exposureMode', value:'manual'}],
+    ['exposureCompensation', 'Exposure compensation (EV)', 1, {name:'exposureMode', value:'continuous'}],
+    ['iso', 'ISO sensitivity', 1, {name:'exposureMode', value:'manual'}],
+    ['focusDistance', 'Manual focus position', 1, {name:'focusMode', value:'manual'}],
+    ['colorTemperature', 'Color temperature (K)', 1, {name:'whiteBalanceMode', value:'manual'}],
+    ['brightness', 'Brightness', 1], ['contrast', 'Contrast', 1],
+    ['saturation', 'Saturation', 1], ['sharpness', 'Sharpness', 1]
+  ];
+  const USB_MODES = [['exposureMode', 'Exposure mode'], ['focusMode', 'Focus mode'], ['whiteBalanceMode', 'White balance']];
+  const MODE_LABELS = {continuous:'Automatic', manual:'Manual', 'single-shot':'Once', none:'Off'};
+
+  async function openUsbCamera(deviceId){
+    if(!navigator.mediaDevices) throw new Error('Cameras are not available here');
+    const stream = await navigator.mediaDevices.getUserMedia({audio:false, video:{
+      ...(deviceId ? {deviceId:{exact:deviceId}} : {}), width:{ideal:4096}, height:{ideal:2160}
+    }});
+    const track = stream.getVideoTracks()[0];
+    const capabilities = track.getCapabilities ? track.getCapabilities() : {};
+    const settings = track.getSettings();
+    const values = {};          // what the user chose, in the browser's units
+
+    function describe(){
+      const current = {...settings, ...track.getSettings(), ...values};
+      const controls = [];
+      for(const [name, label] of USB_MODES){
+        const modes = capabilities[name];
+        if(Array.isArray(modes) && modes.length > 1) controls.push({
+          name, label, type:'choice', value:current[name],
+          options:modes.map(mode=>({value:mode, label:MODE_LABELS[mode] || mode}))
+        });
+      }
+      for(const [name, label, factor, requires] of USB_NUMBERS){
+        const range = capabilities[name];
+        if(!range || !(range.max > range.min)) continue;
+        const modes = requires && capabilities[requires.name];
+        if(requires && !(modes || []).includes(requires.value)) continue;
+        controls.push({
+          name, label, type:'number', min:range.min * factor, max:range.max * factor,
+          step:range.step ? range.step * factor : 'any', value:(current[name] ?? between(0, range.min, range.max)) * factor, requires
+        });
+      }
+      return controls;
+    }
+
+    // Each call replaces the previous constraints, so all chosen values are
+    // sent together, without those that an automatic mode controls.
+    async function apply(next){
+      const modes = {...track.getSettings(), ...next};
+      const active = Object.entries(next).filter(([name])=>{
+        const requires = (USB_NUMBERS.find(item=>item[0] === name) || [])[3];
+        return !requires || modes[requires.name] === requires.value;
+      });
+      if(active.length) await track.applyConstraints({advanced:[Object.fromEntries(active)]});
+    }
+
+    const label = track.label || 'USB camera';
+    const cameraKey = `usb:${label}`;
+    let note = '';
+    try{
+      const response = await fetch(`/api/camera/settings?camera=${encodeURIComponent(cameraKey)}`);
+      if(!response.ok) throw new Error(await apiError(response));
+      const saved = (await response.json()).settings;
+      const restored = {};
+      for(const [name, value] of Object.entries(saved)){
+        const range = capabilities[name];
+        if(Array.isArray(range) ? range.includes(value) : range && typeof value === 'number')
+          restored[name] = Array.isArray(range) ? value : between(value, range.min, range.max);
+      }
+      await apply(restored);
+      Object.assign(values, restored);
+    }catch(error){
+      note = `Saved settings could not be restored: ${cameraMessage(error)}`;
+    }
+
+    return {
+      kind:'usb', model:label, note, controls:describe(),
+      width:settings.width, height:settings.height, track,
+      async showPreview(){
+        liveVideoEl.srcObject = stream;
+        liveVideoEl.hidden = false;
+        await liveVideoEl.play();
+      },
+      hidePreview(){ liveVideoEl.hidden = true; },
+      async takePicture(){
+        const canvas = document.createElement('canvas');
+        canvas.width = liveVideoEl.videoWidth;
+        canvas.height = liveVideoEl.videoHeight;
+        if(!canvas.width) throw new Error('The camera has not sent a picture yet');
+        canvas.getContext('2d').drawImage(liveVideoEl, 0, 0);
+        const blob = await new Promise(resolve=>canvas.toBlob(resolve, 'image/png'));   // lossless
+        if(!blob) throw new Error('The picture could not be read');
+        return {blob, width:canvas.width, height:canvas.height};
+      },
+      async setControl(name, value){
+        const factor = (USB_NUMBERS.find(item=>item[0] === name) || [])[2] || 1;
+        const next = {...values, [name]:typeof value === 'number' ? value / factor : value};
+        await apply(next);
+        Object.assign(values, next);
+        const response = await fetch('/api/camera/settings', {
+          method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify({camera:cameraKey, settings:values})
+        });
+        if(!response.ok) throw new Error(`Applied, but not saved: ${await apiError(response)}`);
+        return describe();
+      },
+      close(){
+        stream.getTracks().forEach(item=>item.stop());
+        liveVideoEl.srcObject = null;
+      }
+    };
+  }
+
+  async function openPiCamera(address){
+    const url = address.trim().replace(/\/+$/, '');
+    if(!url) throw new Error('Enter the Raspberry Pi address');
+    async function request(path, options={}, timeout=5000){
+      const response = await fetch(url + path, {...options, signal:AbortSignal.timeout(timeout)});
+      if(!response.ok){
+        const body = await response.json().catch(()=>null);
+        const error = new Error((body && body.error) || `The Raspberry Pi answered with error ${response.status}`);
+        error.status = response.status;
+        throw error;
+      }
+      return response;
+    }
+    const status = await (await request('/api/status')).json();
+    if(!status.ready) throw new Error(status.error || 'The Raspberry Pi has no camera ready');
+
+    // An older camera service can take pictures but has no settings or preview.
+    let controls = [];
+    let hasPreview = true;
+    try{
+      controls = (await (await request('/api/controls')).json()).controls;
+    }catch(error){
+      if(error.status !== 404) throw error;
+      hasPreview = false;
+    }
+
+    let previewing = false;
+    async function previewLoop(){
+      while(previewing){
+        try{
+          const next = URL.createObjectURL(await (await request('/api/preview', {}, 10000)).blob());
+          const previous = liveImageEl.src;
+          liveImageEl.src = next;
+          await liveImageEl.decode().catch(()=>{});
+          if(previous) URL.revokeObjectURL(previous);
+          await new Promise(resolve=>setTimeout(resolve, 60));
+        }catch(error){
+          if(!previewing) return;
+          setCameraState(cameraMessage(error), 'var(--rust)', false);
+          return closePreview();
+        }
+      }
+    }
+
+    const size = status.resolution || {};
+    return {
+      kind:'pi', model:status.camera_model, note:hasPreview ? '' : 'This camera service has no settings or preview.',
+      controls, hasPreview, width:size.width, height:size.height,
+      async showPreview(){
+        liveImageEl.hidden = false;
+        if(!previewing){ previewing = true; previewLoop(); }
+      },
+      hidePreview(){ previewing = false; liveImageEl.hidden = true; },
+      async takePicture(){
+        const response = await request('/api/capture', {
+          method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'
+        }, 35000);
+        return {
+          blob:await response.blob(),
+          width:response.headers.get('X-Capture-Width'), height:response.headers.get('X-Capture-Height')
+        };
+      },
+      async setControl(name, value){
+        const response = await request('/api/controls', {
+          method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({name, value})
+        });
+        return (await response.json()).controls;
+      },
+      close(){ previewing = false; }
+    };
+  }
+
+  function renderControls(source, controls){
+    const values = Object.fromEntries(controls.map(control=>[control.name, control.value]));
+    setupEl.hidden = !controls.length && !source.note;
+    document.getElementById('camera-controls').replaceChildren(...controls.map(control=>{
+      const row = document.createElement('label');
+      row.className = 'control-row';
+      const label = document.createElement('span');
+      label.className = 'param-label';
+      label.textContent = control.label;
+      let input;
+      if(control.type === 'choice'){
+        input = document.createElement('select');
+        input.className = 'param-select';
+        input.append(...control.options.map(option=>new Option(option.label, option.value)));
+        input.value = control.value;
+      }else{
+        input = document.createElement('input');
+        input.type = control.type === 'switch' ? 'checkbox' : 'number';
+        if(control.type === 'switch') input.checked = control.value;
+        else{
+          input.className = 'param-input';
+          input.step = 'any';
+          input.min = control.min;
+          input.max = control.max;
+          input.value = Number(Number(control.value).toFixed(4));
+          input.title = `${Number(control.min.toFixed(3))} to ${Number(control.max.toFixed(3))}`;
+        }
+      }
+      input.dataset.control = control.name;
+      input.disabled = Boolean(control.requires) && values[control.requires.name] !== control.requires.value;
+      input.addEventListener('change', ()=>{
+        let value;
+        if(control.type === 'switch') value = input.checked;
+        else if(control.type === 'choice') value = control.options[input.selectedIndex].value;
+        else{
+          if(input.value === ''){ input.value = control.value; return; }
+          value = between(Number(input.value), control.min, control.max);
+        }
+        changeControl(source, controls, control.name, value);
+      });
+      row.append(label, input);
+      return row;
+    }));
+  }
+
+  let controlQueue = Promise.resolve();
+  function changeControl(source, controls, name, value){
+    controlQueue = controlQueue.then(async()=>{
+      if(source !== camera) return;
+      try{
+        source.controls = await source.setControl(name, value);
+        setupNoteEl.textContent = 'Setting applied and saved.';
+      }catch(error){
+        setupNoteEl.textContent = cameraMessage(error);
+      }
+      if(source === camera) renderControls(source, source.controls);
+    });
+  }
+
+  async function listUsbCameras(){
+    if(!navigator.mediaDevices) return;
+    const devices = (await navigator.mediaDevices.enumerateDevices()).filter(device=>device.kind === 'videoinput' && device.deviceId);
+    const chosen = usbDeviceEl.value;
+    usbDeviceEl.replaceChildren(new Option('Default camera', ''),
+      ...devices.map((device, index)=>new Option(device.label || `Camera ${index + 1}`, device.deviceId)));
+    if(devices.some(device=>device.deviceId === chosen)) usbDeviceEl.value = chosen;
+  }
+
+  async function connectCamera(){
+    disconnectCamera();
+    const attempt = cameraAttempt;
+    setCameraState('Connecting...', 'var(--amber)', false);
+    try{
+      const source = cameraSourceEl.value === 'usb'
+        ? await openUsbCamera(usbDeviceEl.value)
+        : await openPiCamera(document.getElementById('camera-url').value);
+      if(attempt !== cameraAttempt){ source.close(); return; }
+      camera = source;
+      if(source.track) source.track.addEventListener('ended', ()=>{
+        if(camera !== source) return;
+        disconnectCamera();
+        setCameraState('The camera was disconnected', 'var(--rust)', false);
+      });
+      cameraModelEl.textContent = source.model || '—';
+      cameraResolutionEl.textContent = source.width && source.height ? `${source.width} x ${source.height}` : '—';
+      setupNoteEl.textContent = source.note || (source.controls.length ? '' : 'This camera has no adjustable settings.');
+      renderControls(source, source.controls);
+      setCameraState('Connected', 'var(--teal)', true);
+      if(source.kind === 'usb') listUsbCameras();   // names are known only after access was allowed
+      await openPreview();
+    }catch(error){
+      if(attempt === cameraAttempt){
+        disconnectCamera();
+        setCameraState(cameraMessage(error), 'var(--rust)', false);
+      }
+    }
+  }
+
+  function disconnectCamera(){
+    cameraAttempt += 1;
+    closePreview();
+    if(camera) camera.close();
+    camera = null;
+    setupEl.hidden = true;
+    setCameraState('Disconnected', 'var(--muted)', false);
+    cameraModelEl.textContent = '—';
+    cameraResolutionEl.textContent = '—';
+  }
+
+  async function openPreview(){
+    if(!camera || camera.hasPreview === false) return;
+    liveViewEl.hidden = false;
+    await camera.showPreview();
+  }
+
+  function closePreview(){
+    liveViewEl.hidden = true;
+    if(camera) camera.hidePreview();
+  }
+
+  // Toolbar button: connect, then show the live view, then take the picture.
+  function captureFromCamera(){
+    if(!camera){
+      document.getElementById('camera-card').scrollIntoView({behavior:'smooth', block:'start'});
+      return connectCamera();
+    }
+    return liveViewEl.hidden && camera.hasPreview !== false ? openPreview() : takePicture();
+  }
+
+  let takingPicture = false;
+  async function takePicture(){
+    const source = camera;
+    if(!source || takingPicture) return;
+    takingPicture = true;
+    statusTextEl.textContent = 'Taking picture...';
+    try{
+      const {blob, width, height} = await source.takePicture();
+      if(source !== camera) return;
+      const extension = blob.type === 'image/png' ? 'png' : 'jpg';
+      const name = filenameEl.value.trim() || `capture.${extension}`;
+      closePreview();
+      loadImage(URL.createObjectURL(blob), new File([blob], name, {type:blob.type}));
+      statusTextEl.textContent = `Picture taken${width ? ` (${width} x ${height})` : ''}`;
+    }catch(error){
+      statusTextEl.textContent = `Picture failed: ${cameraMessage(error)}`;
+    }finally{
+      takingPicture = false;
+    }
+  }
+
   async function apiError(response){
     const body = await response.json().catch(()=>null);
     return body && body.detail ? (typeof body.detail === 'string' ? body.detail : JSON.stringify(body.detail)) : `Request failed (${response.status})`;
   }
 
-  async function runAnalysis(method){
-    if(!currentFile){ statusTextEl.textContent = 'Please upload an image first'; return; }
-    statusTextEl.textContent = `Running ${method} analysis...`;
-    const form = new FormData();
-    form.append('file', currentFile);
-    form.append('method', method);
-    form.append('include_mask', 'true');
-    form.append('include_annotated', 'true');
-    if(method === 'quick') form.append('preprocess_method', 'basic');
-    if(method === 'deep') form.append('preprocess_method', 'advanced');
-    if(method === 'ml') form.append('confidence_threshold', '0.25');
+  const modelSelectEl = document.getElementById('model-select');
+  const loadModelEl = document.getElementById('btn-load-model');
+  const runMlEl = document.getElementById('btn-run-ml');
+  const importModelEl = document.getElementById('btn-import-model');
+  const modelFileEl = document.getElementById('model-file-input');
+  let activeModel = null;
+  let modelBusy = false;
+
+  function updateModelUI(message){
+    const hasModels = Boolean(modelSelectEl.value);
+    const selectedLoaded = Boolean(activeModel) && activeModel === modelSelectEl.value;
+    modelSelectEl.disabled = modelBusy || !hasModels;
+    loadModelEl.disabled = modelBusy || !hasModels;
+    importModelEl.disabled = modelBusy;
+    runMlEl.disabled = modelBusy || !selectedLoaded || !imageLoaded;
+    [importModelEl, loadModelEl, runMlEl].forEach(button=>button.classList.toggle('disabled', button.disabled));
+    document.getElementById('model-status-dot').classList.toggle('on', Boolean(activeModel));
+    document.getElementById('model-status-text').textContent = message ||
+      (activeModel ? `Model loaded: ${activeModel}` : (hasModels ? 'Model not loaded' : 'No models found'));
+  }
+
+  async function refreshModels(){
     try{
-      const response = await fetch('/api/analyze', {method:'POST', body:form});
+      const response = await fetch('/api/health');
       if(!response.ok) throw new Error(await apiError(response));
       const data = await response.json();
-      lastAnalysis = data;
-      previewEl.src = data.annotated_image || imageUrl;
-      statusTextEl.textContent = `${method.toUpperCase()} analysis complete`;
-      updateOverview(data);
-      updateSummary(data);
-      updateShapeDistribution(data.features || []);
-      switchTab('Detection Results');
+      const models = data.available_models || [];
+      if(models.length){
+        modelSelectEl.replaceChildren(...models.map(model=>new Option(model.name, model.name)));
+        const preferred = data.active_model || 'yolo26m_v2';
+        if(models.some(model=>model.name === preferred)) modelSelectEl.value = preferred;
+      }
+      activeModel = data.active_model || null;
+      updateModelUI();
     }catch(error){
-      statusTextEl.textContent = error.message;
+      updateModelUI(`Could not list models: ${error.message}`);
     }
   }
 
-  async function runBoth(){
-    if(!currentFile){ statusTextEl.textContent = 'Please upload an image first'; return; }
-    statusTextEl.textContent = 'Running quick and deep analysis...';
+  async function loadModel(){
+    const name = modelSelectEl.value;
+    if(!name || modelBusy) return;
+    modelBusy = true;
+    updateModelUI(`Loading ${name}...`);
+    let failure = '';
     try{
-      const results = {};
-      for(const method of ['quick','deep']){
-        const form = new FormData();
-        form.append('file', currentFile);
-        form.append('method', method);
-        form.append('preprocess_method', method === 'quick' ? 'basic' : 'advanced');
-        const response = await fetch('/api/analyze', {method:'POST', body:form});
-        if(!response.ok) throw new Error(await apiError(response));
-        results[method] = await response.json();
-      }
-      lastAnalysis = results;
-      document.querySelector('.results-box').innerHTML =
-        `<strong>Quick:</strong> ${results.quick.num_detections} particles (${results.quick.processing_time.toFixed(3)} s)<br>` +
-        `<strong>Deep:</strong> ${results.deep.num_detections} particles (${results.deep.processing_time.toFixed(3)} s)`;
-      updateShapeDistribution(results.deep.features || []);
-      statusTextEl.textContent = 'Quick and deep comparison complete';
-      switchTab('Detection Results');
+      const response = await fetch('/api/models/load', {
+        method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({name})
+      });
+      if(!response.ok) throw new Error(await apiError(response));
+      activeModel = (await response.json()).active_model;
+      statusTextEl.textContent = `Model loaded: ${activeModel}`;
     }catch(error){
-      statusTextEl.textContent = error.message;
+      failure = `Model load failed: ${error.message}`;
+      statusTextEl.textContent = failure;
+    }finally{
+      modelBusy = false;
+      updateModelUI(failure);
     }
   }
+
+  async function importModel(file){
+    if(modelBusy) return;
+    modelBusy = true;
+    updateModelUI(`Importing ${file.name}...`);
+    let failure = '';
+    try{
+      const response = await fetch(`/api/models/import?filename=${encodeURIComponent(file.name)}`, {
+        method:'POST', headers:{'Content-Type':'application/octet-stream'}, body:file
+      });
+      if(!response.ok) throw new Error(await apiError(response));
+      const name = (await response.json()).active_model;
+      await refreshModels();
+      statusTextEl.textContent = `Model imported: ${name}`;
+    }catch(error){
+      failure = `Model import failed: ${error.message}`;
+      statusTextEl.textContent = failure;
+    }finally{
+      modelBusy = false;
+      updateModelUI(failure);
+    }
+  }
+
+  const METHOD_LABELS = {quick:'Quick analysis', deep:'Deep analysis', ml:'ML detection'};
+
+  function paramFields(method){
+    return [...document.querySelectorAll(`[data-method="${method}"] [data-param]`)];
+  }
+
+  function analysisParams(method){
+    return Object.fromEntries(paramFields(method).map(field=>{
+      if(!field.value || !field.checkValidity()){
+        const label = field.closest('.param-item').querySelector('.param-label').textContent;
+        throw new Error(`${METHOD_LABELS[method]}: "${label}" ${field.validationMessage || 'needs a value'}`);
+      }
+      return [field.dataset.param, field.value];
+    }));
+  }
+
+  // Same values as the presets of the classic window.
+  const PRESETS = {
+    fluorescent: {
+      quick: {preprocess_method:'adaptive', min_area:10, blur:3, distance_thresh:0.3},
+      deep: {preprocess_method:'basic', min_area:20, blur:3, distance_thresh:0.3, marker_size:3, adaptive_c_value:1}
+    },
+    brightfield: {
+      quick: {preprocess_method:'basic', min_area:50, blur:5, distance_thresh:0.5},
+      deep: {preprocess_method:'basic', min_area:10, blur:5, distance_thresh:0.5, marker_size:5, adaptive_c_value:2}
+    }
+  };
+
+  function applyPreset(name){
+    for(const [method, values] of Object.entries(PRESETS[name]))
+      paramFields(method).forEach(field=>{
+        if(field.dataset.param in values) field.value = values[field.dataset.param];
+      });
+    statusTextEl.textContent = `Settings for ${name} microscopy applied`;
+  }
+
+  // ---------- Benchmark ----------
+  const benchmarkEl = document.getElementById('benchmark-dialog');
+  const benchmarkFolderEl = document.getElementById('benchmark-folder');
+  const benchmarkStatusEl = document.getElementById('benchmark-status');
+  const benchmarkResultEl = document.getElementById('benchmark-result');
+  const startBenchmarkEl = document.getElementById('btn-start-benchmark');
+
+  function openBenchmark(){
+    document.getElementById('btn-choose-folder').hidden = !(window.pywebview && window.pywebview.api);
+    benchmarkEl.showModal();
+  }
+
+  async function chooseBenchmarkFolder(){
+    const folder = await window.pywebview.api.choose_folder();
+    if(folder) benchmarkFolderEl.value = folder;
+  }
+
+  async function runBenchmark(){
+    const folder = benchmarkFolderEl.value.trim();
+    if(!folder){ benchmarkStatusEl.textContent = 'Choose a dataset folder first.'; return; }
+    startBenchmarkEl.disabled = true;
+    benchmarkResultEl.replaceChildren();
+    const started = Date.now();
+    try{
+      let response = await fetch('/api/benchmark/batch', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({dataset_dir:folder, model_name:modelSelectEl.value || null})
+      });
+      if(!response.ok) throw new Error(await apiError(response));
+      let job = await response.json();
+      while(job.status !== 'done' && job.status !== 'error'){
+        benchmarkStatusEl.textContent = `Running... ${Math.round((Date.now() - started) / 1000)} s. This can take several minutes; you can close this window meanwhile.`;
+        await new Promise(resolve=>setTimeout(resolve, 1000));
+        response = await fetch(`/api/benchmark/batch/${job.job_id}`);
+        if(!response.ok) throw new Error(await apiError(response));
+        job = await response.json();
+      }
+      if(job.status === 'error') throw new Error(job.error);
+      showBenchmark(job);
+    }catch(error){
+      benchmarkStatusEl.textContent = `Benchmark failed: ${error.message}`;
+    }finally{
+      startBenchmarkEl.disabled = false;
+    }
+  }
+
+  function showBenchmark(job){
+    const methods = [['Quick', 'quick_analysis'], ['Deep', 'deep_analysis'], ['ML', 'ml_benchmark']];
+    const unavailable = methods.map(([, key])=>job.result[key]).find(item=>!item.available);
+    benchmarkStatusEl.textContent = unavailable
+      ? `Finished, but the results could not be scored: ${unavailable.reason}` : 'Finished.';
+    const link = document.createElement('a');
+    link.href = job.html_report_url;
+    link.target = '_blank';
+    link.textContent = 'Open the full report';
+    benchmarkResultEl.replaceChildren(...(unavailable ? [] : [buildTable(['Method','Precision','Recall','F1 score'],
+      methods.map(([label, key])=>[label, job.result[key].precision, job.result[key].recall, job.result[key].f1_score]))]), link);
+  }
+
+  async function requestAnalysis(file, method, modelName){
+    const form = new FormData();
+    form.append('file', file);
+    form.append('method', method);
+    if(method === 'ml') form.append('preprocess_method', 'advanced');
+    else for(const [name, value] of Object.entries(analysisParams(method))) form.append(name, value);
+    if(method === 'ml'){
+      form.append('confidence_threshold', '0.25');
+      if(modelName) form.append('model_name', modelName);
+    }
+    const response = await fetch('/api/analyze', {method:'POST', body:form});
+    if(!response.ok) throw new Error(await apiError(response));
+    return response.json();
+  }
+
+  // Runs the methods in turn and shows the last one; the others stay selectable.
+  async function runMethods(methods, runningText, doneText){
+    if(!currentFile){ statusTextEl.textContent = 'Please upload an image first'; return; }
+    if(analysisBusy) return;
+    analysisBusy = true;
+    const file = currentFile;
+    const modelName = modelSelectEl.value;
+    statusTextEl.textContent = runningText;
+    try{
+      const finished = {};
+      for(const method of methods) finished[method] = await requestAnalysis(file, method, modelName);
+      if(methods.includes('ml') && modelName){ activeModel = modelName; updateModelUI(); }
+      if(file !== currentFile) return;   // image was changed or removed meanwhile
+      Object.assign(results, finished);
+      lastAnalysis = methods.length === 1 ? finished[methods[0]] : finished;
+      showResult(methods[methods.length - 1]);
+      switchTab('Detection Results');
+      statusTextEl.textContent = doneText;
+    }catch(error){
+      statusTextEl.textContent = error.message;
+    }finally{
+      analysisBusy = false;
+    }
+  }
+
+  function runAnalysis(method){
+    return runMethods([method], `Running ${method} analysis...`, `${method.toUpperCase()} analysis complete`);
+  }
+
+  async function runBoth(){
+    const before = lastAnalysis;
+    await runMethods(['quick','deep'], 'Running quick and deep analysis...', 'Quick and deep comparison complete');
+    if(lastAnalysis === before || !lastAnalysis) return;
+    const line = (label, data)=>`${label}: ${data.num_detections} particles (${data.processing_time.toFixed(3)} s)`;
+    document.querySelector('.results-box').textContent =
+      `${line('Quick', lastAnalysis.quick)}; ${line('Deep', lastAnalysis.deep)}`;
+  }
+
+  // ---------- Showing results ----------
+  function showResult(method){
+    shownMethod = method;
+    const data = results[method];
+    resultSelectEl.replaceChildren(...Object.keys(results).map(key=>new Option(METHOD_LABELS[key], key)));
+    resultSelectEl.value = method;
+    updateOverview(data);
+    updateSummary(data);
+    updateShapeDistribution(data.features || []);
+    renderTable(data.features || []);
+    renderStatistics(data);
+    renderView();
+  }
+
+  function clearResults(){
+    results = {};
+    shownMethod = '';
+    lastAnalysis = null;
+    updateOverview(null);
+    document.querySelector('.results-box').textContent = 'Run an analysis to see results here...';
+    document.getElementById('shape-bars').replaceChildren();
+    const note = document.getElementById('shape-note');
+    note.hidden = false;
+    note.textContent = 'Run an analysis to see shapes';
+    tableViewEl.replaceChildren();
+    statsViewEl.replaceChildren();
+  }
+
+  function formatCell(value){
+    if(value === null || value === undefined) return '';
+    if(Array.isArray(value)) return value.map(formatCell).join(', ');
+    if(typeof value === 'number') return Number.isInteger(value) ? String(value) : value.toFixed(3);
+    return String(value);
+  }
+
+  function buildTable(headers, rows){
+    const table = document.createElement('table');
+    const headRow = table.createTHead().insertRow();
+    headers.forEach(header=>{
+      const cell = document.createElement('th');
+      cell.textContent = header;
+      headRow.appendChild(cell);
+    });
+    const body = table.createTBody();
+    rows.forEach(values=>{
+      const row = body.insertRow();
+      values.forEach(value=>{
+        const cell = row.insertCell();
+        cell.textContent = formatCell(value);
+        if(typeof value === 'number') cell.className = 'num';
+      });
+    });
+    return table;
+  }
+
+  const TABLE_COLUMNS = [
+    ['ID','id'], ['Shape','shape'], ['Color','color'], ['ML class','ml_class'], ['Confidence','ml_confidence'],
+    ['Area (px²)','area'], ['Perimeter (px)','perimeter'], ['Circularity','circularity'],
+    ['Eccentricity','eccentricity'], ['Aspect ratio','aspect_ratio'], ['Rectangularity','rectangularity'],
+    ['Solidity','solidity'], ['Centroid (x, y)','centroid'], ['Box (x, y, w, h)','bounding_box']
+  ];
+
+  function renderTable(features){
+    // Quick analysis measures fewer properties; leave out columns nothing filled in.
+    const columns = TABLE_COLUMNS.filter(([,key])=>features.some(feature=>feature[key] !== undefined));
+    tableViewEl.replaceChildren(buildTable(
+      columns.map(([label])=>label),
+      features.map(feature=>columns.map(([,key])=>feature[key]))
+    ));
+  }
+
+  function renderStatistics(data){
+    const features = data.features || [];
+    const heading = text=>{ const h = document.createElement('h3'); h.textContent = text; return h; };
+    const measures = TABLE_COLUMNS
+      .filter(([,key])=>key !== 'id' && features.some(feature=>typeof feature[key] === 'number'))
+      .map(([label,key])=>{
+        const values = features.map(feature=>feature[key]).filter(value=>typeof value === 'number').sort((a,b)=>a - b);
+        const mean = values.reduce((sum,value)=>sum + value, 0) / values.length;
+        const middle = Math.floor(values.length / 2);
+        const median = values.length % 2 ? values[middle] : (values[middle - 1] + values[middle]) / 2;
+        return [label, mean, median, values[0], values[values.length - 1]];
+      });
+    const countRows = key=>Object.entries(features.reduce((counts,feature)=>{
+      const name = feature[key] || 'Unknown';
+      counts[name] = (counts[name] || 0) + 1;
+      return counts;
+    }, {})).sort((a,b)=>b[1] - a[1]).map(([name,count])=>[name, count, `${(count / features.length * 100).toFixed(1)}%`]);
+    statsViewEl.replaceChildren(
+      heading('Summary'),
+      buildTable(['Particles','Total area (px²)','Processing time (s)','Background'],
+        [[data.num_detections, features.reduce((sum,feature)=>sum + (feature.area || 0), 0), data.processing_time, data.background_color]]),
+      heading('Measurements'), buildTable(['Property','Mean','Median','Min','Max'], measures),
+      heading('Shapes'), buildTable(['Shape','Count','Share'], countRows('shape')),
+      heading('Colors'), buildTable(['Color','Count','Share'], countRows('color'))
+    );
+  }
+
+  // Shows whatever the active tab stands for.
+  function renderView(){
+    const data = results[shownMethod];
+    const isImageTab = ['Original Image','Segmentation Mask','Detection Results'].includes(currentTab);
+    const source = currentTab === 'Original Image' ? imageUrl
+      : data && (currentTab === 'Segmentation Mask' ? data.mask_image : data.annotated_image);
+    const hasRows = Boolean(data) && data.num_detections > 0;
+    let note = '';
+    if(imageLoaded && currentTab !== 'Original Image'){
+      if(!data) note = 'No results yet. Run Quick Analysis, Deep Analysis or ML Detection first.';
+      else if(!isImageTab && !hasRows) note = 'No particles were detected in this image.';
+    }
+    viewerEl.hidden = !(imageLoaded && isImageTab && source);
+    zoomFloatEl.hidden = viewerEl.hidden;
+    // Would cover rows of the table and statistics tabs.
+    document.getElementById('btn-remove-image').hidden = !(imageLoaded && isImageTab);
+    tableViewEl.hidden = !(imageLoaded && currentTab === 'Data Table' && hasRows);
+    statsViewEl.hidden = !(imageLoaded && currentTab === 'Statistics' && hasRows);
+    resultSelectEl.hidden = !(imageLoaded && data && currentTab !== 'Original Image');
+    viewNoteEl.hidden = !note;
+    viewNoteEl.textContent = note;
+    if(!viewerEl.hidden && viewerImageEl.getAttribute('src') !== source) viewerImageEl.src = source;
+  }
+
+  // ---------- Zoom and pan ----------
+  // `zoom` is relative to the size at which the whole image fits (100%), and
+  // centerX/centerY are the image point in the middle of the viewer. Mask and
+  // result images have the original's size, so the view carries over between tabs.
+  const MAX_ZOOM = 40;
+  const view = {zoom:1, centerX:0, centerY:0, width:0, height:0};
+  let boxMode = false;
+  let drag = null;
+
+  function viewScale(){
+    return Math.min(viewerEl.clientWidth / view.width, viewerEl.clientHeight / view.height) * view.zoom;
+  }
+
+  function applyView(){
+    if(viewerEl.hidden || !view.width) return;
+    const scale = viewScale();
+    // Keep the image filling the viewer; center it on an axis where it is smaller.
+    const clampCenter = (center, imageSize, viewerSize)=>{
+      const half = viewerSize / scale / 2;
+      return half * 2 >= imageSize ? imageSize / 2 : Math.min(Math.max(center, half), imageSize - half);
+    };
+    view.centerX = clampCenter(view.centerX, view.width, viewerEl.clientWidth);
+    view.centerY = clampCenter(view.centerY, view.height, viewerEl.clientHeight);
+    const left = viewerEl.clientWidth / 2 - view.centerX * scale;
+    const top = viewerEl.clientHeight / 2 - view.centerY * scale;
+    viewerImageEl.style.transform = `translate(${left}px, ${top}px) scale(${scale})`;
+    document.getElementById('zoom-level').textContent = `${Math.round(view.zoom * 100)}%`;
+  }
+
+  function viewerPoint(event){
+    const rect = viewerEl.getBoundingClientRect();
+    return {
+      x: Math.min(Math.max(event.clientX - rect.left, 0), rect.width),
+      y: Math.min(Math.max(event.clientY - rect.top, 0), rect.height)
+    };
+  }
+
+  function toImagePoint(point){
+    const scale = viewScale();
+    return {
+      x: view.centerX + (point.x - viewerEl.clientWidth / 2) / scale,
+      y: view.centerY + (point.y - viewerEl.clientHeight / 2) / scale
+    };
+  }
+
+  // Zooms while keeping the image point under `anchor` (default: the middle) in place.
+  function zoomBy(factor, anchor){
+    if(!view.width) return;
+    const point = anchor || {x:viewerEl.clientWidth / 2, y:viewerEl.clientHeight / 2};
+    const fixed = toImagePoint(point);
+    view.zoom = Math.min(Math.max(view.zoom * factor, 1), MAX_ZOOM);
+    const scale = viewScale();
+    view.centerX = fixed.x - (point.x - viewerEl.clientWidth / 2) / scale;
+    view.centerY = fixed.y - (point.y - viewerEl.clientHeight / 2) / scale;
+    applyView();
+  }
+
+  function resetZoom(){
+    view.zoom = 1;
+    applyView();
+  }
+
+  function setBoxMode(enabled){
+    boxMode = enabled;
+    viewerEl.classList.toggle('box-mode', enabled);
+    boxZoomEl.classList.toggle('active', enabled);
+    boxZoomEl.setAttribute('aria-pressed', String(enabled));
+  }
+
+  function zoomToBox(start, end){
+    const width = Math.abs(end.x - start.x);
+    const height = Math.abs(end.y - start.y);
+    if(width < 6 || height < 6) return;   // a click, not a rectangle
+    const center = toImagePoint({x:(start.x + end.x) / 2, y:(start.y + end.y) / 2});
+    const factor = Math.min(viewerEl.clientWidth / width, viewerEl.clientHeight / height);
+    view.zoom = Math.min(view.zoom * factor, MAX_ZOOM);
+    view.centerX = center.x;
+    view.centerY = center.y;
+    applyView();
+  }
+
+  function endDrag(){
+    drag = null;
+    zoomBoxEl.hidden = true;
+    viewerEl.classList.remove('panning');
+  }
+
+  viewerImageEl.addEventListener('load', ()=>{
+    const {naturalWidth:width, naturalHeight:height} = viewerImageEl;
+    if(currentTab === 'Original Image' && viewerImageEl.dataset.original !== imageUrl){
+      viewerImageEl.dataset.original = imageUrl;
+      view.zoom = 1;
+    }
+    view.width = width;
+    view.height = height;
+    applyView();
+  });
+  new ResizeObserver(applyView).observe(viewerEl);
+
+  viewerEl.addEventListener('pointerdown', event=>{
+    if(event.button !== 0 || !view.width) return;
+    viewerEl.setPointerCapture(event.pointerId);
+    const start = viewerPoint(event);
+    drag = {start, box:boxMode, centerX:view.centerX, centerY:view.centerY};
+    if(!boxMode) viewerEl.classList.add('panning');
+  });
+  viewerEl.addEventListener('pointermove', event=>{
+    if(!drag) return;
+    const point = viewerPoint(event);
+    if(drag.box){
+      zoomBoxEl.hidden = false;
+      zoomBoxEl.style.left = `${Math.min(point.x, drag.start.x)}px`;
+      zoomBoxEl.style.top = `${Math.min(point.y, drag.start.y)}px`;
+      zoomBoxEl.style.width = `${Math.abs(point.x - drag.start.x)}px`;
+      zoomBoxEl.style.height = `${Math.abs(point.y - drag.start.y)}px`;
+    }else{
+      const scale = viewScale();
+      view.centerX = drag.centerX - (point.x - drag.start.x) / scale;
+      view.centerY = drag.centerY - (point.y - drag.start.y) / scale;
+      applyView();
+    }
+  });
+  viewerEl.addEventListener('pointerup', event=>{
+    if(!drag) return;
+    if(drag.box) zoomToBox(drag.start, viewerPoint(event));
+    endDrag();
+  });
+  viewerEl.addEventListener('pointercancel', endDrag);
+  viewerEl.addEventListener('wheel', event=>{
+    event.preventDefault();
+    zoomBy(event.deltaY < 0 ? 1.2 : 1 / 1.2, viewerPoint(event));
+  }, {passive:false});
+  document.addEventListener('keydown', event=>{
+    if(event.key === 'Escape' && boxMode){ endDrag(); setBoxMode(false); }
+  });
+  document.getElementById('btn-zoom-in').addEventListener('click', ()=>zoomBy(1.2));
+  document.getElementById('btn-zoom-out').addEventListener('click', ()=>zoomBy(1 / 1.2));
+  document.getElementById('btn-zoom-reset').addEventListener('click', resetZoom);
+  boxZoomEl.addEventListener('click', ()=>setBoxMode(!boxMode));
+  resultSelectEl.addEventListener('change', ()=>showResult(resultSelectEl.value));
 
   function updateOverview(data){
     const boxes = document.querySelectorAll('.stat-grid .stat-num');
     if(boxes.length >= 2){
-      boxes[0].textContent = data.num_detections;
-      boxes[1].textContent = Number(data.processing_time).toFixed(3);
+      boxes[0].textContent = data ? data.num_detections : '—';
+      boxes[1].textContent = data ? Number(data.processing_time).toFixed(3) : '—';
     }
   }
 
@@ -847,21 +1659,30 @@
       const shape = feature.shape || 'Unknown';
       counts[shape] = (counts[shape] || 0) + 1;
     });
-    const bars = document.querySelectorAll('.shapebar');
-    const entries = Object.entries(counts).slice(0, bars.length);
-    bars.forEach((bar,index)=>{
-      bar.style.display = entries[index] ? '' : 'none';
-      if(entries[index]){
-        bar.querySelector('.nm').textContent = entries[index][0];
-        bar.querySelector('.ct').textContent = entries[index][1];
-      }
-    });
+    const entries = Object.entries(counts).sort((a,b)=>b[1] - a[1]);
+    const colors = ['var(--slide-a)','var(--slide-b)','var(--slide-c)','var(--slide-d)','var(--muted)'];
+    document.getElementById('shape-bars').replaceChildren(...entries.map(([shape,count],index)=>{
+      const bar = document.createElement('div');
+      bar.className = 'shapebar';
+      bar.innerHTML = '<span class="nm"></span><div class="trk"><div class="fl"></div></div><span class="ct"></span>';
+      bar.querySelector('.nm').textContent = shape;
+      bar.querySelector('.ct').textContent = count;
+      const fill = bar.querySelector('.fl');
+      fill.style.width = `${count / features.length * 100}%`;
+      fill.style.background = colors[index % colors.length];
+      return bar;
+    }));
+    const note = document.getElementById('shape-note');
+    note.hidden = entries.length > 0;
+    note.textContent = 'No particles detected';
   }
 
   function switchTab(name){
+    currentTab = name;
     document.querySelectorAll('.tabchip').forEach(tab=>{
       tab.classList.toggle('active', tab.textContent.trim() === name);
     });
+    renderView();
   }
 
   async function generateSynthetic(){
@@ -893,8 +1714,7 @@
 
   function exportCsv(){
     if(!lastAnalysis){ statusTextEl.textContent = 'Run an analysis before exporting'; return; }
-    const analysis = lastAnalysis.deep || lastAnalysis.quick || lastAnalysis;
-    const features = analysis.features || [];
+    const features = results[shownMethod].features || [];
     const csv = ['id,shape,color,area,centroid_x,centroid_y',
       ...features.map(feature=>[
         feature.id ?? '', feature.shape ?? '', feature.color ?? '', feature.area ?? '',
@@ -913,10 +1733,29 @@
     if(fileInputEl.files && fileInputEl.files.length){
       const file = fileInputEl.files[0];
       loadImage(URL.createObjectURL(file), file);
+      fileInputEl.value = '';   // so choosing the same file again still triggers
     }
   });
 
   document.getElementById('btn-capture').addEventListener('click', captureFromCamera);
+  document.getElementById('btn-take-picture').addEventListener('click', takePicture);
+  document.getElementById('btn-close-preview').addEventListener('click', closePreview);
+  cameraSourceEl.addEventListener('change', ()=>{
+    disconnectCamera();
+    document.getElementById('usb-fields').hidden = cameraSourceEl.value !== 'usb';
+    document.getElementById('pi-fields').hidden = cameraSourceEl.value !== 'pi';
+  });
+  usbDeviceEl.addEventListener('change', ()=>{ if(camera) connectCamera(); });
+  if(navigator.mediaDevices) navigator.mediaDevices.addEventListener('devicechange', listUsbCameras);
+  listUsbCameras().catch(()=>{});
+  document.querySelectorAll('[data-preset]').forEach(button=>
+    button.addEventListener('click', ()=>applyPreset(button.dataset.preset)));
+  document.querySelector('[title="Benchmark"]').addEventListener('click', openBenchmark);
+  document.getElementById('btn-benchmark').addEventListener('click', openBenchmark);
+  document.getElementById('btn-ml-benchmark').addEventListener('click', openBenchmark);
+  document.getElementById('btn-choose-folder').addEventListener('click', chooseBenchmarkFolder);
+  document.getElementById('btn-close-benchmark').addEventListener('click', ()=>benchmarkEl.close());
+  startBenchmarkEl.addEventListener('click', runBenchmark);
   document.getElementById('btn-connect').addEventListener('click', connectCamera);
   document.getElementById('btn-disconnect').addEventListener('click', disconnectCamera);
   saveButtonEl.addEventListener('click', saveImage);
@@ -932,6 +1771,16 @@
     if(text === 'Deep Analysis') button.addEventListener('click', ()=>runAnalysis('deep'));
     if(text === 'Run Both & Compare') button.addEventListener('click', runBoth);
   });
+  loadModelEl.addEventListener('click', loadModel);
+  importModelEl.addEventListener('click', ()=>modelFileEl.click());
+  modelFileEl.addEventListener('change', ()=>{
+    if(modelFileEl.files.length) importModel(modelFileEl.files[0]);
+    modelFileEl.value = '';   // so choosing the same file again still triggers
+  });
+  document.getElementById('menu-ml').addEventListener('click', ()=>
+    document.getElementById('ml-card').scrollIntoView({behavior:'smooth', block:'center'}));
+  runMlEl.addEventListener('click', ()=>runAnalysis('ml'));
+  modelSelectEl.addEventListener('change', ()=>updateModelUI());
   document.querySelectorAll('.export-btn').forEach(button=>{
     if(button.textContent.includes('Export JSON')) button.addEventListener('click', exportJson);
     if(button.textContent.includes('Export CSV')) button.addEventListener('click', exportCsv);
@@ -954,11 +1803,7 @@
   });
 
   // Initial render
-  fetch('/api/health').then(response=>response.ok ? response.json() : null).then(data=>{
-    if(!data) return;
-    const status = document.querySelector('.model-status');
-    if(status) status.innerHTML = `<span class="dot-off"></span>${data.yolo_loaded ? `Model loaded: ${data.active_model}` : 'Model ready to load'}`;
-  }).catch(()=>{});
+  refreshModels();
   updateUIState();
 </script>
 
