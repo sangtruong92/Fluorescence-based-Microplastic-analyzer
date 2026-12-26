@@ -62,10 +62,28 @@
   /* Menu bar */
   .menubar{
     height:28px;background:var(--panel-2);border-bottom:1px solid var(--line);
-    display:flex;align-items:center;padding:0 16px;gap:18px;flex-shrink:0;
+    display:flex;align-items:center;padding:0 8px;gap:2px;flex-shrink:0;
   }
-  .menubar span{font-size:11.5px;color:var(--ink-soft);cursor:default;font-weight:500}
-  .menubar span:hover{color:var(--teal-deep)}
+  .menu{position:relative}
+  .menu > button{
+    padding:4px 9px;border:none;border-radius:6px;background:none;
+    font-size:11.5px;color:var(--ink-soft);cursor:pointer;font-weight:500;
+  }
+  .menu > button:hover,.menu > button[aria-expanded=true]{background:var(--teal-tint);color:var(--teal-deep)}
+  .menu-list{
+    position:absolute;top:100%;left:0;z-index:20;min-width:230px;max-height:calc(100vh - 40px);overflow-y:auto;
+    padding:5px;background:var(--panel);border:1px solid var(--line-strong);border-radius:8px;
+    box-shadow:0 10px 28px -8px rgba(27,43,40,.35);
+  }
+  .menu-list button{
+    width:100%;display:flex;align-items:center;gap:9px;padding:7px 10px;border:none;border-radius:6px;
+    background:none;font-size:12px;color:var(--ink);text-align:left;white-space:nowrap;cursor:pointer;
+  }
+  .menu-list button i{width:15px;font-size:15px;color:var(--teal)}
+  .menu-list button:hover:not(:disabled),.menu-list button:focus-visible{background:var(--teal-tint);outline:none}
+  .menu-list button:disabled{opacity:.45;cursor:default}
+  .menu-list hr{border:none;border-top:1px solid var(--line);margin:5px 4px}
+  .menu-list .menu-heading{padding:4px 10px;font-size:10px;color:var(--muted)}
 
   /* Titlebar */
   .titlebar{
@@ -323,6 +341,13 @@
     margin:auto;width:min(520px,92vw);max-height:90vh;overflow:auto;padding:18px;color:var(--ink);
     background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--radius);
   }
+  /* Not modal: the picture stays visible and usable while settings change. */
+  .dialog.edit-panel{
+    position:fixed;inset:34px auto auto 8px;margin:0;width:min(350px,92vw);max-height:calc(100vh - 44px);
+    z-index:15;box-shadow:0 14px 36px -10px rgba(27,43,40,.45);
+  }
+  .edit-panel .pcard-body{display:block;padding:0}
+  .edit-panel .camera-connect{display:grid}
   .dialog::backdrop{background:rgba(27,43,40,.45)}
   .dialog h2{font-size:15px;margin-bottom:6px}
   .dialog p{font-size:12px;color:var(--ink-soft);line-height:1.5;margin-bottom:10px}
@@ -364,7 +389,11 @@
 <div class="app no-image">
   <!-- Menu bar -->
   <div class="menubar">
-    <span>File</span><span>Tools</span><span id="menu-ml" style="cursor:pointer">Machine Learning</span><span>Help</span>
+    <div class="menu"><button type="button" aria-haspopup="menu" aria-expanded="false">File</button><div class="menu-list" role="menu" hidden></div></div>
+    <div class="menu"><button type="button" aria-haspopup="menu" aria-expanded="false">Edit</button><div class="menu-list" role="menu" hidden></div></div>
+    <div class="menu"><button type="button" aria-haspopup="menu" aria-expanded="false">Tools</button><div class="menu-list" role="menu" hidden></div></div>
+    <div class="menu"><button type="button" aria-haspopup="menu" aria-expanded="false">Machine Learning</button><div class="menu-list" role="menu" hidden></div></div>
+    <div class="menu"><button type="button" aria-haspopup="menu" aria-expanded="false">Help</button><div class="menu-list" role="menu" hidden></div></div>
   </div>
 
   <!-- Titlebar -->
@@ -376,7 +405,7 @@
     <div class="ticks" aria-hidden="true">
       <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
     </div>
-    <div class="titlebar-icon"><i class="ti ti-help" aria-hidden="true"></i></div>
+    <div class="titlebar-icon" id="btn-help" title="Quick guide"><i class="ti ti-help" aria-hidden="true"></i></div>
     <div class="titlebar-icon"><i class="ti ti-settings" aria-hidden="true"></i></div>
   </div>
 
@@ -719,6 +748,28 @@
     <button type="button" class="action-btn full" id="btn-start-dataset">Start</button>
     <button type="button" class="action-btn" data-close>Close</button>
   </div>
+</dialog>
+
+<dialog class="dialog edit-panel" id="edit-panel" aria-labelledby="edit-title">
+  <h2 id="edit-title"></h2>
+  <div id="edit-content"></div>
+  <div class="row"><button type="button" class="action-btn" id="btn-close-edit">Close</button></div>
+</dialog>
+
+<dialog class="dialog" id="guide-dialog">
+  <h2>Quick guide</h2>
+  <p><b>1. Get a picture.</b> Upload one, take one with a USB or Raspberry Pi camera, or generate a synthetic one.</p>
+  <p><b>2. Calibrate (optional).</b> Measure an object of known size to see results in micrometers.</p>
+  <p><b>3. Analyze.</b> Run Quick Analysis, Deep Analysis or ML Detection. The settings are in the panel on the right.</p>
+  <p><b>4. Look at the results.</b> Use the tabs above the picture for the mask, the detected particles, the table and the statistics.</p>
+  <p><b>5. Save.</b> Export the results as a table, as data or as a marked picture.</p>
+  <div class="row"><button type="button" class="action-btn" data-close>Close</button></div>
+</dialog>
+
+<dialog class="dialog" id="about-dialog">
+  <h2>Microplastic Analyzer Pro</h2>
+  <p>Detects and measures microplastic particles in microscopy images with computer vision and machine learning (YOLO).</p>
+  <div class="row"><button type="button" class="action-btn" data-close>Close</button></div>
 </dialog>
 
 <dialog class="dialog" id="export-dialog">
@@ -2001,6 +2052,165 @@
     download(blob, 'detected_particles.png');
   }
 
+  // ---------- Menu bar ----------
+  // Built each time a menu opens, so items match what is possible right now.
+  // An entry is [label, icon, action, enabled], a heading text, or null for a line.
+  const inDesktopWindow = ()=>Boolean(window.pywebview && window.pywebview.api);
+
+  function useModel(name){
+    modelSelectEl.value = name;
+    statusTextEl.textContent = `Loading ${name}...`;
+    return loadModel();
+  }
+
+  // Shows a section of the side panel under the menu bar. The section itself is
+  // moved, not copied, so there is only one set of values; closing returns it.
+  const editPanelEl = document.getElementById('edit-panel');
+  let returnSection = null;
+
+  function openEditPanel(title, section){
+    closeEditPanel();
+    const place = document.createComment('open in the edit panel');
+    section.replaceWith(place);
+    returnSection = ()=>place.replaceWith(section);
+    document.getElementById('edit-title').textContent = title;
+    document.getElementById('edit-content').replaceChildren(section);
+    editPanelEl.show();
+  }
+
+  function closeEditPanel(){
+    if(returnSection) returnSection();
+    returnSection = null;
+    editPanelEl.close();
+  }
+
+  const paramSection = method=>document.querySelector(`[data-method="${method}"]`).closest('.pcard-body');
+
+  function resetParams(){
+    for(const method of ['quick', 'deep', 'synthetic']) paramFields(method).forEach(field=>{
+      if(field.type === 'checkbox') field.checked = field.defaultChecked;
+      else if(field.tagName === 'SELECT') field.selectedIndex = 0;
+      else field.value = field.defaultValue;
+    });
+    statusTextEl.textContent = 'Parameters reset to the default values';
+  }
+
+  const MENUS = {
+    'File': ()=>[
+      ['Upload Image', 'upload', ()=>fileInputEl.click()],
+      ['Capture from Camera', 'camera', captureFromCamera],
+      ['Generate Synthetic Image', 'wand', generateSynthetic],
+      null,
+      ['Save Original Image', 'device-floppy', saveImage, imageLoaded],
+      ['Export Results...', 'download', openExport, Boolean(lastAnalysis)],
+      null,
+      ['Remove Image', 'x', removeImage, imageLoaded],
+      ...(inDesktopWindow() ? [['Exit', 'logout', ()=>window.pywebview.api.exit()]] : [])
+    ],
+    'Edit': ()=>[
+      ['Camera Settings...', 'camera', ()=>openEditPanel('Camera', document.getElementById('camera-state-text').closest('.pcard-body'))],
+      ['Calibration...', 'ruler-2', openCalibration],
+      null,
+      ['Quick Analysis Parameters...', 'bolt', ()=>openEditPanel('Quick Analysis Parameters', paramSection('quick'))],
+      ['Deep Analysis Parameters...', 'search', ()=>openEditPanel('Deep Analysis Parameters', paramSection('deep'))],
+      ['Synthetic Image Parameters...', 'sparkles', ()=>openEditPanel('Synthetic Image Parameters', paramSection('synthetic'))],
+      null,
+      'Use settings for',
+      ['Fluorescent Microscopy', 'bulb', ()=>applyPreset('fluorescent')],
+      ['Brightfield Microscopy', 'sun', ()=>applyPreset('brightfield')],
+      ['Reset Parameters', 'restore', resetParams]
+    ],
+    'Tools': ()=>[
+      ['Calibrate Camera...', 'ruler-2', openCalibration],
+      null,
+      ['Quick Analysis', 'bolt', ()=>runAnalysis('quick'), imageLoaded],
+      ['Deep Analysis', 'search', ()=>runAnalysis('deep'), imageLoaded],
+      ['Run Both & Compare', 'chart-bar', runBoth, imageLoaded],
+      ['Benchmark...', 'report', ()=>openDialog('benchmark-dialog')]
+    ],
+    'Machine Learning': ()=>[
+      ['Run ML Detection', 'scan', ()=>runAnalysis('ml'), imageLoaded && !modelBusy && Boolean(modelSelectEl.value)],
+      ['Run ML Benchmark...', 'report-analytics', ()=>openDialog('benchmark-dialog')],
+      null,
+      ['Import Model File (.pt)...', 'file-import', ()=>modelFileEl.click(), !modelBusy],
+      ['Export YOLO Dataset...', 'database-export', ()=>openDialog('dataset-dialog')],
+      ...(modelSelectEl.value ? [null, 'Load YOLO model'] : []),
+      ...[...modelSelectEl.options].filter(option=>option.value).map(({value})=>
+        [value, value === activeModel ? 'check' : 'robot', ()=>useModel(value), !modelBusy])
+    ],
+    'Help': ()=>[
+      ['Quick Guide', 'help', ()=>openDialog('guide-dialog')],
+      ['About', 'info-circle', ()=>openDialog('about-dialog')]
+    ]
+  };
+
+  const menuEls = [...document.querySelectorAll('.menu')];
+  const openedMenu = ()=>menuEls.find(menu=>!menu.lastElementChild.hidden);
+
+  function closeMenu(){
+    const menu = openedMenu();
+    if(!menu) return;
+    menu.lastElementChild.hidden = true;
+    menu.firstElementChild.setAttribute('aria-expanded', 'false');
+  }
+
+  function openMenu(menu){
+    closeMenu();
+    const [title, list] = menu.children;
+    list.replaceChildren(...MENUS[title.textContent]().map(entry=>{
+      if(entry === null) return document.createElement('hr');
+      if(typeof entry === 'string'){
+        const heading = document.createElement('div');
+        heading.className = 'menu-heading';
+        heading.textContent = entry;
+        return heading;
+      }
+      const [label, icon, action, enabled = true] = entry;
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.setAttribute('role', 'menuitem');
+      item.disabled = !enabled;
+      const iconEl = document.createElement('i');
+      iconEl.className = `ti ti-${icon}`;
+      iconEl.setAttribute('aria-hidden', 'true');
+      item.append(iconEl, label);
+      item.addEventListener('click', ()=>{ closeMenu(); action(); });
+      return item;
+    }));
+    list.hidden = false;
+    title.setAttribute('aria-expanded', 'true');
+  }
+
+  menuEls.forEach(menu=>{
+    const title = menu.firstElementChild;
+    title.addEventListener('click', ()=>openedMenu() === menu ? closeMenu() : openMenu(menu));
+    // Once one menu is open, moving along the bar shows the others.
+    title.addEventListener('pointerenter', ()=>{ if(openedMenu() && openedMenu() !== menu) openMenu(menu); });
+    menu.addEventListener('keydown', event=>{
+      const step = {ArrowDown:1, ArrowUp:-1}[event.key];
+      const side = {ArrowRight:1, ArrowLeft:-1}[event.key];
+      if(step){
+        if(openedMenu() !== menu) openMenu(menu);
+        const items = [...menu.querySelectorAll('[role=menuitem]:enabled')];
+        const current = items.indexOf(document.activeElement);
+        items[current < 0 ? (step > 0 ? 0 : items.length - 1) : (current + step + items.length) % items.length].focus();
+      }else if(side){
+        const wasOpen = Boolean(openedMenu());
+        const next = menuEls[(menuEls.indexOf(menu) + side + menuEls.length) % menuEls.length];
+        next.firstElementChild.focus();
+        if(wasOpen) openMenu(next);
+      }else if(event.key === 'Escape' && openedMenu()){
+        closeMenu();
+        title.focus();
+      }else return;
+      event.preventDefault();
+      event.stopPropagation();
+    });
+  });
+  document.addEventListener('pointerdown', event=>{ if(!event.target.closest('.menu')) closeMenu(); });
+  window.addEventListener('blur', closeMenu);
+  document.getElementById('btn-help').addEventListener('click', ()=>openDialog('guide-dialog'));
+
   // Upload Image -> opens the file picker; a chosen file marks the image loaded
   document.getElementById('btn-upload').addEventListener('click', ()=> fileInputEl.click());
   document.getElementById('btn-select-image').addEventListener('click', ()=> fileInputEl.click());
@@ -2031,6 +2241,8 @@
     button.addEventListener('click', ()=>chooseFolder(button.dataset.chooseFor)));
   document.querySelectorAll('.dialog [data-close]').forEach(button=>
     button.addEventListener('click', ()=>button.closest('dialog').close()));
+  document.getElementById('btn-close-edit').addEventListener('click', closeEditPanel);
+  document.getElementById('edit-panel').addEventListener('keydown', event=>{ if(event.key === 'Escape') closeEditPanel(); });
   document.querySelector('[title="Calibrate Camera"]').addEventListener('click', openCalibration);
   document.getElementById('btn-calibrate').addEventListener('click', openCalibration);
   calibrationMethodEl.addEventListener('change', showCalibrationMethod);
@@ -2067,8 +2279,6 @@
     if(modelFileEl.files.length) importModel(modelFileEl.files[0]);
     modelFileEl.value = '';   // so choosing the same file again still triggers
   });
-  document.getElementById('menu-ml').addEventListener('click', ()=>
-    document.getElementById('ml-card').scrollIntoView({behavior:'smooth', block:'center'}));
   runMlEl.addEventListener('click', ()=>runAnalysis('ml'));
   modelSelectEl.addEventListener('change', ()=>updateModelUI());
   document.querySelectorAll('.export-btn').forEach(button=>{
