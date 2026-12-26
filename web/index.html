@@ -341,6 +341,13 @@
     margin:auto;width:min(520px,92vw);max-height:90vh;overflow:auto;padding:18px;color:var(--ink);
     background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--radius);
   }
+  /* Not modal: the picture stays visible and usable while settings change. */
+  .dialog.edit-panel{
+    position:fixed;inset:34px auto auto 8px;margin:0;width:min(350px,92vw);max-height:calc(100vh - 44px);
+    z-index:15;box-shadow:0 14px 36px -10px rgba(27,43,40,.45);
+  }
+  .edit-panel .pcard-body{display:block;padding:0}
+  .edit-panel .camera-connect{display:grid}
   .dialog::backdrop{background:rgba(27,43,40,.45)}
   .dialog h2{font-size:15px;margin-bottom:6px}
   .dialog p{font-size:12px;color:var(--ink-soft);line-height:1.5;margin-bottom:10px}
@@ -383,6 +390,7 @@
   <!-- Menu bar -->
   <div class="menubar">
     <div class="menu"><button type="button" aria-haspopup="menu" aria-expanded="false">File</button><div class="menu-list" role="menu" hidden></div></div>
+    <div class="menu"><button type="button" aria-haspopup="menu" aria-expanded="false">Edit</button><div class="menu-list" role="menu" hidden></div></div>
     <div class="menu"><button type="button" aria-haspopup="menu" aria-expanded="false">Tools</button><div class="menu-list" role="menu" hidden></div></div>
     <div class="menu"><button type="button" aria-haspopup="menu" aria-expanded="false">Machine Learning</button><div class="menu-list" role="menu" hidden></div></div>
     <div class="menu"><button type="button" aria-haspopup="menu" aria-expanded="false">Help</button><div class="menu-list" role="menu" hidden></div></div>
@@ -740,6 +748,12 @@
     <button type="button" class="action-btn full" id="btn-start-dataset">Start</button>
     <button type="button" class="action-btn" data-close>Close</button>
   </div>
+</dialog>
+
+<dialog class="dialog edit-panel" id="edit-panel" aria-labelledby="edit-title">
+  <h2 id="edit-title"></h2>
+  <div id="edit-content"></div>
+  <div class="row"><button type="button" class="action-btn" id="btn-close-edit">Close</button></div>
 </dialog>
 
 <dialog class="dialog" id="guide-dialog">
@@ -2049,6 +2063,38 @@
     return loadModel();
   }
 
+  // Shows a section of the side panel under the menu bar. The section itself is
+  // moved, not copied, so there is only one set of values; closing returns it.
+  const editPanelEl = document.getElementById('edit-panel');
+  let returnSection = null;
+
+  function openEditPanel(title, section){
+    closeEditPanel();
+    const place = document.createComment('open in the edit panel');
+    section.replaceWith(place);
+    returnSection = ()=>place.replaceWith(section);
+    document.getElementById('edit-title').textContent = title;
+    document.getElementById('edit-content').replaceChildren(section);
+    editPanelEl.show();
+  }
+
+  function closeEditPanel(){
+    if(returnSection) returnSection();
+    returnSection = null;
+    editPanelEl.close();
+  }
+
+  const paramSection = method=>document.querySelector(`[data-method="${method}"]`).closest('.pcard-body');
+
+  function resetParams(){
+    for(const method of ['quick', 'deep', 'synthetic']) paramFields(method).forEach(field=>{
+      if(field.type === 'checkbox') field.checked = field.defaultChecked;
+      else if(field.tagName === 'SELECT') field.selectedIndex = 0;
+      else field.value = field.defaultValue;
+    });
+    statusTextEl.textContent = 'Parameters reset to the default values';
+  }
+
   const MENUS = {
     'File': ()=>[
       ['Upload Image', 'upload', ()=>fileInputEl.click()],
@@ -2061,17 +2107,26 @@
       ['Remove Image', 'x', removeImage, imageLoaded],
       ...(inDesktopWindow() ? [['Exit', 'logout', ()=>window.pywebview.api.exit()]] : [])
     ],
+    'Edit': ()=>[
+      ['Camera Settings...', 'camera', ()=>openEditPanel('Camera', document.getElementById('camera-state-text').closest('.pcard-body'))],
+      ['Calibration...', 'ruler-2', openCalibration],
+      null,
+      ['Quick Analysis Parameters...', 'bolt', ()=>openEditPanel('Quick Analysis Parameters', paramSection('quick'))],
+      ['Deep Analysis Parameters...', 'search', ()=>openEditPanel('Deep Analysis Parameters', paramSection('deep'))],
+      ['Synthetic Image Parameters...', 'sparkles', ()=>openEditPanel('Synthetic Image Parameters', paramSection('synthetic'))],
+      null,
+      'Use settings for',
+      ['Fluorescent Microscopy', 'bulb', ()=>applyPreset('fluorescent')],
+      ['Brightfield Microscopy', 'sun', ()=>applyPreset('brightfield')],
+      ['Reset Parameters', 'restore', resetParams]
+    ],
     'Tools': ()=>[
       ['Calibrate Camera...', 'ruler-2', openCalibration],
       null,
       ['Quick Analysis', 'bolt', ()=>runAnalysis('quick'), imageLoaded],
       ['Deep Analysis', 'search', ()=>runAnalysis('deep'), imageLoaded],
       ['Run Both & Compare', 'chart-bar', runBoth, imageLoaded],
-      ['Benchmark...', 'report', ()=>openDialog('benchmark-dialog')],
-      null,
-      'Settings for',
-      ['Fluorescent Microscopy', 'bulb', ()=>applyPreset('fluorescent')],
-      ['Brightfield Microscopy', 'sun', ()=>applyPreset('brightfield')]
+      ['Benchmark...', 'report', ()=>openDialog('benchmark-dialog')]
     ],
     'Machine Learning': ()=>[
       ['Run ML Detection', 'scan', ()=>runAnalysis('ml'), imageLoaded && !modelBusy && Boolean(modelSelectEl.value)],
@@ -2186,6 +2241,8 @@
     button.addEventListener('click', ()=>chooseFolder(button.dataset.chooseFor)));
   document.querySelectorAll('.dialog [data-close]').forEach(button=>
     button.addEventListener('click', ()=>button.closest('dialog').close()));
+  document.getElementById('btn-close-edit').addEventListener('click', closeEditPanel);
+  document.getElementById('edit-panel').addEventListener('keydown', event=>{ if(event.key === 'Escape') closeEditPanel(); });
   document.querySelector('[title="Calibrate Camera"]').addEventListener('click', openCalibration);
   document.getElementById('btn-calibrate').addEventListener('click', openCalibration);
   calibrationMethodEl.addEventListener('change', showCalibrationMethod);

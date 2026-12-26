@@ -60,9 +60,11 @@ There are two ways to start it, and both use the same analysis code:
 
 ### Menus
 
-- **File**, **Tools**, **Machine Learning** and **Help** open as drop-down menus
+- **File**, **Edit**, **Tools**, **Machine Learning** and **Help** open as drop-down menus
   with the same functions as the toolbar and side panel. Items that need a
   picture or results are grey until there is one.
+- **Edit** opens the camera settings and the Quick, Deep and synthetic image
+  parameters right under the menu bar, while the picture stays visible.
 
 ### Corrections
 
